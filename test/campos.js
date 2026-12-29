@@ -1,0 +1,19 @@
+// Campos sin leer: ¿qué datos de cada instrucción del juego el motor recibe y nunca mira? Un campo ignorado es el origen más común de errores (fase, orden, límite, objetivo).
+// node test/campos.js [filtro de tipo]   Ejecuta las 42 salas con 6 equipos y a los 101 personajes, y anota qué campos lee cada tipo de instrucción.
+const T=require('./ui.js'); const M=globalThis.HSRM, W=M.World.prototype; const re=new RegExp(process.argv[2]||'.');
+const S={}; const cache=new WeakMap(); const back=new WeakMap();
+const wrap=(o,pre)=>{ if(!o||typeof o!=='object') return o; if(back.has(o)) return o; let p=cache.get(o); if(p) return p; const ty=pre||o.t; const s=S[ty]||(S[ty]={n:0,x:0,k:{}}); s.n++; let vez=0; for(const k in o) if(k!=='t'){ const q=s.k[k]||(s.k[k]={hay:0,lee:0,ej:null}); q.hay++; if(q.hay<=3) (q.ej=q.ej||[]).push(o[k]); }
+  p=new Proxy(o,{get(a,k){ if(typeof k==='string'&&s.k[k]) s.k[k].lee++; if(!vez){ vez=1; s.x++; } const v=a[k]; return k==='AttackProperty'&&v&&typeof v==='object'?wrap(v,'AttackProperty'):v; }}); cache.set(o,p); back.set(p,o); return p; };
+const r0=W.run; const LC=new WeakMap(); W.run=function(x,L){ if(!L||!L.length) return r0.call(this,x,L); let q=LC.get(L); if(!q){ q=L.map(t=>wrap(t)); LC.set(L,q); LC.set(q,q); } return r0.call(this,x,q); };
+const p0=M.pred; M.pred=function(x,p){ return p0(x,p&&p.t?wrap(p):p); };
+const EQ=['Acheron / Robin • Summeretto / Silver Wolf / Gallagher','Evernight / Cyrene / Robin • Summeretto / Hyacine','Firefly / Fugue / Ruan Mei / Lingsha','Kafka / Black Swan / Hysilens / Huohuo','Phainon / Sunday / Cerydra / Bronya','Silver Wolf LV.999 / Sparxie / Yao Guang / Aventurine • Waveflair'].map(s=>s.split(' / ')); let err=0;
+const run=(eq,k,o)=>{ try{ const s=T.setup(eq,k,{hp:true}); if(o) o(s); T.HSR.simulate(s,{skill:eq.map((q,i)=>i?'smart':'skill'),ult:eq.map(()=>'asap'),target:'highest',techniques:true},{seed:7}); }catch(e){ if(err++<3) console.log('ERR',eq[0],k,e.stack.split('\n').slice(0,3).join(' ')); } };
+for(const s of T.D.scenarios) for(const eq of EQ) run(eq,s.key);
+const SUP=[['Tribbie','Robin','Huohuo'],['Ruan Mei','Silver Wolf','Gallagher'],['Yao Guang','Aeon ★ Aha','Aventurine • Waveflair'],['Cyrene','Sunday','Hyacine']];
+for(const c of T.D.chars) for(let i=0;i<2;i++){ const L=SUP[(+c.id+i)%4].filter(x=>x!==c.name); while(L.length<3) L.push(['Bronya','Pela','Lynx'].find(q=>!L.includes(q))); run([c.name,...L],i?'2028-pf-1':'1037-moc-1',s=>{ s.team[0].eid=6; s.team[0].ex=true; }); }
+const SRC=require('fs').readdirSync(__dirname+'/../src').map(f=>require('fs').readFileSync(__dirname+'/../src/'+f,'utf8')).join('\n');
+const VIS=/Camera|Effect(?!Hit)|Anim|Audio|Sound|Voice|Visual|Shake|Screen|Perform|Material|Emotion|Icon|Toast|Color|Curve|Render|Prefab|Rotat|Bone|Timeline|Fade|Cutscene|Dither|Vibra|Dialog|Bubble|HitBox|Sfx|Vfx|Tutorial|Shader|Achievement|InfoPanel|NameBoard|HPBar|EnergyBarState|FootIK|BossHead|ComfortZone|Formation|LocationIndex|TimeSlow|IdleState/i;
+const NAD=/^(SkipInCharmAction|IsSilen\w*|Silence|IncludeLimbo|IsDynamicPreload|PreciseTime|IgnoreParallelWarning|RootHit\w*|Tag|TagList|Custom\w*Tag\w*)$/; const nombre=f=>f&&/^\s*(\([^)]*\)|\w+)\s*=>\s*\{\s*\}\s*$/.test(f.toString());
+const A=[],B=[]; for(const ty of Object.keys(S).sort()){ if(!re.test(ty)||VIS.test(ty)) continue; const s=S[ty]; const h=M.T[ty]; if(nombre(h)){ A.push(ty+' ×'+s.n+' '+Object.entries(s.k).slice(0,5).map(([k,q])=>k+'='+JSON.stringify(q.ej[0]).slice(0,60)).join(' ')); continue; }
+  if(!s.x) continue; const f=Object.entries(s.k).filter(([k,q])=>!q.lee&&!VIS.test(k)&&!NAD.test(k)&&!SRC.includes('.'+k)); if(f.length) B.push(ty+' ('+s.x+' leídas) '+f.map(([k,q])=>k+' ×'+q.hay+' '+JSON.stringify(q.ej[0]).slice(0,120)).join(' ¦ ')); }
+console.log('\n== INSTRUCCIONES QUE EL MOTOR IGNORA A PROPÓSITO ('+A.length+')\n'+A.join('\n')+'\n\n== CAMPOS QUE NUNCA MIRA ('+B.length+')\n'+B.join('\n')+'\nerrores',err);

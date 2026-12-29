@@ -1,0 +1,3 @@
+const T=require('./run.js'); const {P}=T; const src=['m2_mundo','m4_tareas','m5_turnos'].map(f=>require('fs').readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n'); const C={},ex={};
+(function w(o,n){ if(Array.isArray(o)) o.forEach(q=>w(q,n)); else if(o&&typeof o==='object'){ if(o.cb) for(const k in o.cb){ if(!src.includes("'"+k+"'")){ C[k]=(C[k]||0)+1; (ex[k]=ex[k]||new Set()).add(n); } } for(const k in o) w(o[k],/^(M|Avatar|Servant|BattleEvent|Ability)/.test(k)&&k.length>5?k:n); } })([P.ab,P.mod]);
+Object.entries(C).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>console.log(v,k,[...ex[k]].slice(0,7).join(' , ').slice(0,260)));

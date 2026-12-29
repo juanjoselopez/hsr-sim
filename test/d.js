@@ -1,0 +1,6 @@
+// traza de un equipo con desglose de factores: node test/d.js "A,B,C,D" "eids" nLineas filtroActor
+const T=require('./run.js'); const names=process.argv[2].split(','); const E=(process.argv[3]||'0,0,0,0').split(',').map(Number); const n=+(process.argv[4]||10), F=process.argv[5];
+const t={}; names.forEach((q,i)=>t[q]={eid:E[i]||0,enh:process.env.ENH?1:0}); const D=[1,2,3].slice(0,+(process.env.N||1)).map(i=>T.dummy({hp:9e7,id:i,name:'D'+i,tough:+(process.env.TOUGH||120)}));
+const w=T.run(names,{t,cycles:+(process.env.CY||3),cfg:{waves:[D],trace:true}});
+console.log(w.team4.map(e=>e.name+' '+Math.round(e.stats.dmg/1e3)+'k '+JSON.stringify(Object.fromEntries(Object.entries(e.stats.by).map(([k,v])=>[k,Math.round(v/1e3)])))).join('\n'),'\n');
+let c=0; for(const l of w.tl){ if(F&&l.who!==F) continue; const L=l.lines.filter(q=>q.t==='dmg'); if(!L.length) continue; if(c++>=n) break; console.log('■',l.av.toFixed(0),l.who,l.key,l.n,l.ex||l.ty); const seen=new Set(); for(const q of L){ const k=q.k+Math.round(q.v)+q.who; if(seen.has(k)) continue; seen.add(k); console.log('   ',q.k,q.who,'→',q.tgt,Math.round(q.v),'|',(q.tr||[]).map(([a,b])=>a+' '+(+b).toFixed(3)).join(' · ')); if(process.env.SRC) console.log('        ',(q.sr||[]).map(r=>r[0]+' '+(+r[1]).toFixed(3)+' ← '+r[2]+' ('+r[3]+')').join(' ; ')); } }

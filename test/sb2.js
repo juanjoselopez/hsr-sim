@@ -1,0 +1,2 @@
+const T=require('./ui.js'); const M=globalThis.HSRM; const s=T.setup(process.argv[2].split(' / '),process.argv[3]); let W; const o=M.World.prototype.dealt; let n=0; M.World.prototype.dealt=function(x,d,z){ if(this.kindOf(d)==='super'&&n++<12) console.log(this.elapsed.toFixed(1),d.att.name,'→',d.def.name,'bp',d.bp,'mod',x.m&&x.m.name,'c',x.c.name,'src',x.a&&x.a.name, Math.round(d.dmg)); return o.apply(this,arguments); };
+T.HSR.simulate(s,{skill:['smart','smart','smart','smart'],ult:['asap','asap','asap','asap'],target:'boss'},{log:true,seed:7,onWorld:w=>W=w});

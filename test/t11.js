@@ -1,0 +1,5 @@
+// sigue un estado: node test/t11.js "equipo" regex eid
+const T=require('./run.js'); const {M}=T; const W=M.World.prototype; const re=new RegExp(process.argv[3]); const a0=W.addMod, r0=W.removeMod; let n=0; const say=(w,...a)=>{ if(n++<+(process.env.N||40)) console.log(w.elapsed.toFixed(0),w.act?w.act.ent.name+'/'+(w.act.key||w.act.name):'-',...a); };
+W.addMod=function(x,e,nm,o){ const r=a0.call(this,x,e,nm,o); if(re.test(nm)) say(this,'+',nm,'→',e&&e.name,r?'ok capa '+r.layer+' vida '+r.life+' '+JSON.stringify(r.dyn).slice(0,150):'NO'); return r; }; W.removeMod=function(m){ if(m&&m.alive&&re.test(m.name)) say(this,'−',m.name,m.o.name); return r0.call(this,m); };
+const WK=process.env.WEAK!==undefined?process.env.WEAK.split(','):['Physical','Fire','Ice','Lightning','Wind','Quantum','Imaginary'];
+const w=T.run(process.argv[2].split(','),{cycles:+(process.env.CY||4),each:{eid:+(process.argv[4]||0),strat:{mode:process.env.MODE}},waves:[[1,2,3].map(i=>T.dummy({id:i,name:'D'+i,weak:WK}))]}); console.log('total',n);

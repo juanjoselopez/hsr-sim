@@ -1,0 +1,13 @@
+// Repite la partida grabada en Arbitraje de Anomalías, Caballero III (24-12-2026): mismas decisiones del jugador, y al lado lo que marcó el video. node test/video3.js [semilla] [random|expected]
+const T=require('./equipo_lechugo.js'); const M=globalThis.HSRM; const [S,Y,B,P]=T.nombres;
+/* decisiones: [quién, 1 básico | 2 habilidad | 'u' definitiva] */
+const D=[[P,1],[S,2],[Y,1],[B,2],[Y,'u'],[S,'u'],[S,1],[B,'u'],[P,'u'],[S,1],[S,1],[P,1],[B,2],[S,2],[P,2],[Y,2],[B,2],[S,2],[Y,1],[S,'u'],[Y,'u'],[B,'u'],[S,1],[P,'u'],[S,1],[P,1],[B,2],[S,1],[Y,1],[P,1],[B,2],[S,'u'],[P,'u'],[S,1],[S,1],[S,1]].map(q=>({who:q[0],k:q[1]}));
+const w0=M.World.prototype, ch=w0.choose; const LIB=+(process.env.LIB||0); let mal=[];
+const falta=j=>D.slice(0,j).filter(q=>!q.ok).length;
+w0.wantUlt=function(e){ const j=D.findIndex(q=>!q.ok&&q.who===e.name&&q.k==='u'); if(j<0) return !D.some(q=>!q.ok); if(falta(j)>LIB) return false; D[j].ok=1; return true; };
+w0.choose=function(e,st){ if(e.kind!=='Avatar') return ch.call(this,e,st); const j=D.findIndex(q=>!q.ok&&q.who===e.name&&q.k!=='u'); if(j<0){ mal.push(this.elapsed.toFixed(0)+' '+e.name); return ch.call(this,e,st); } if(falta(j)) mal.push(this.elapsed.toFixed(0)+' '+e.name+' antes de '+D.find(q=>!q.ok).who.slice(0,6)+D.find(q=>!q.ok).k); D[j].ok=1; const k=this.usable(e,D[j].k===2?'ControlSkill02':'ControlSkill01'); return k&&this.bpNeed(e,k)<=this.bp?k:this.usable(e,'ControlSkill01'); };
+const s=T.setup('12-aa-3'); let W; const est=[]; const ac=w0.close; w0.close=function(L){ if(L){ const q=this.team4; L.mmr=q[0].dyn.CurScore; L.bh=q.map(e=>e.mods.reduce((a,m)=>a+(m.dyn.ElationEchoPoint||0),0)).join('/'); L.hp=q.map(e=>Math.round(e.hp)).join('/'); L.en=q.slice(1).map(e=>Math.round(e.sp)).join('/'); } return ac.call(this,L); };
+const r=T.HSR.simulate(s,{skill:['smart','smart','smart','smart'],ult:['asap','asap','asap','asap'],target:process.argv[4]||'break',techniques:true},{log:true,seed:+process.argv[2]||7,critMode:process.argv[3]||'expected',onWorld:w=>W=w});
+if(require.main===module){ for(const L of W.tl){ if(/Turno|Fin$/.test(L.ty)) continue; if(L.av>+(process.env.HASTA||310)) break; const v=L.lines.filter(q=>q.t==='dmg').reduce((a,q)=>a+q.v,0); console.log(L.av.toFixed(0).padStart(4),L.ty.padEnd(7),(L.nameEs||L.who).slice(0,12).padEnd(13),(L.n||'').slice(0,26).padEnd(27),String(Math.round(v)||'').padStart(8),'ch',String(L.snap.punch).padStart(3),'PH',L.snap.sp,'MMR',L.mmr,'BH',L.bh,'En',L.en,'VIT',L.hp,L.snap.foes.map(f=>f[0].slice(0,4)+Math.round(100*f[1]/f[2])).join(' ')); }
+console.log(mal.slice(0,12),'pendientes',D.filter(q=>!q.ok).length,'· ciclos',r.cyc0,'VA',r.av.toFixed(0),r.cleared); }
+module.exports={W,r,D};

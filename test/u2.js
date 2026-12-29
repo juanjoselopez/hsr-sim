@@ -1,0 +1,4 @@
+// golpes más grandes de un personaje: node test/u2.js "equipo" sala actor
+const U=require('./ui.js'); const T=process.argv[2].split(','); const s=U.setup(T,process.argv[3],{hp:!!process.env.HP}); const A=process.argv[4]||T[0]; const o=U.HSR.optimize(s,{passes:1}); const r=U.HSR.simulate(s,o.ranked[0].policy,{log:true});
+const L=[];r.actions.forEach(a=>a.lines.forEach(l=>{if(l.type==='dmg'&&(l.owner||l.src)===A)L.push([Math.round(l.total),a.c,a.t,a.title.slice(0,60),l.src,l.label,l.hits,Object.keys(l.targets).length,l])}));L.sort((a,b)=>b[0]-a[0]);L.slice(0,+process.env.N||12).forEach(x=>console.log(x.slice(0,8).join(' | ')));
+if(L[0]){ const l=L[0][8]; console.log(l.trace.map(x=>x[0]+' '+(x[1]>10?Math.round(x[1]):x[1].toFixed(3))).join(' × ')); console.log((l.srcs||[]).map(x=>x.join(' ')).join('\n')); }

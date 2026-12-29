@@ -1,0 +1,2 @@
+const T=require('./run.js'); const M=T.M; const w0=M.World.prototype.turnOf; M.World.prototype.turnOf=function(e){ if(e.kind==='BattleEvent') console.log('turno',e.name,this.elapsed.toFixed(0),'hp',e.hp,e.alive); return w0.call(this,e); };
+const w=T.run([process.argv[2],'Pela','Tingyun','Gepard'],{cycles:2}); w.ents.filter(e=>e.kind==='BattleEvent').forEach(e=>console.log(e.name,e.alive,'onBar',e.onBar,[...(e.offBar||[])],'av',e.av,e.prop('Speed'),e.mods.map(m=>m.name).join(' '),e.noSpd));

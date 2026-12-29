@@ -1,0 +1,6 @@
+// campos de cada tarea/condición que el motor no lee todavía
+const T=require('./run.js'); const {P,M}=T; const src={}; for(const k in M.T) src[k]=M.T[k].toString(); for(const k in M.PR) src[k]=M.PR[k].toString();
+const apply=require('fs').readFileSync(__dirname+'/../src/m3_objetivos.js','utf8'); const C={}, ex={};
+(function w(o,n){ if(Array.isArray(o)) o.forEach(q=>w(q,n)); else if(o&&typeof o==='object'){ if(o.t){ const s=src[o.t]||(/^Target/.test(o.t)?apply:null); if(s!==null&&s!==undefined&&s!=='()=>{}'&&!/^\(\)=>/.test(s)) for(const k in o){ if(k==='t'||k==='_k'||k==='Inverse') continue; if(!s.includes('.'+k)&&!(o.t==='ModifyDamageData'||o.t==='AttackData'||o.t==='ModifyHealData')&&!(k==='Properties'||k==='SkillTriggerKeyList')){ const q=o.t+'.'+k; C[q]=(C[q]||0)+1; (ex[q]=ex[q]||new Set()).add(typeof o[k]==='object'?'{…}':String(o[k]).slice(0,30)); } } } Object.values(o).forEach(q=>w(q,n)); } })([P.ab,P.mod,P.tpl,P.fmod]);
+Object.entries(C).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>console.log(v,k,[...ex[k]].slice(0,5).join(' , ')));
+const A={}; (function w(o){ if(Array.isArray(o)) o.forEach(w); else if(o&&typeof o==='object'){ if(o.t==='AttackData') for(const k in o) A[k]=(A[k]||0)+1; Object.values(o).forEach(w);} })([P.ab,P.mod,P.tpl]); console.log(JSON.stringify(A));

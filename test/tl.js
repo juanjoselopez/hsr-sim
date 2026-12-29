@@ -1,0 +1,6 @@
+// línea de tiempo resumida de un equipo: node test/tl.js "A,B" "eids" n [ciclos] [nObjetivos]
+const T=require('test/run.js'); const names=process.argv[2].split(','); const E=(process.argv[3]||'').split(',').map(Number); const t={}; names.forEach((q,i)=>t[q]={eid:E[i]||0,enh:(process.env.ENH||'').split(',').includes(q)?1:0,tech:!!process.env.TECH});
+const D=[1,2,3].slice(0,+(process.argv[6]||1)).map(i=>T.dummy({hp:9e7,id:i,name:'D'+i}));
+const w=T.run(names,{t,cycles:+(process.argv[5]||2),waves:[D]});
+console.log(w.team4.concat(w.ents.filter(e=>e.kind==='Servant')).map(e=>e.name+' '+Math.round(e.stats.dmg/1e3)+'k '+JSON.stringify(Object.fromEntries(Object.entries(e.stats.by).map(([k,v])=>[k,Math.round(v/1e3)])))+' vel'+e.prop('Speed').toFixed(0)+' ssp'+(e.ssp||0)).join('\n'),'\n',JSON.stringify(w.unk),JSON.stringify(w.warn)); const F=process.env.F;
+w.tl.filter(l=>(l.lines.length||!l.turn)&&(!F||l.who===F||l.own===F)).slice(0,+(process.argv[4]||60)).forEach(l=>{ const g=[]; l.lines.forEach(q=>{ const s=q.t+(q.k?':'+q.k:'')+' '+(q.who!==l.who?q.who||'':'')+(q.tgt?'→'+q.tgt:''); const p=g[g.length-1]; if(p&&p.s===s) p.v+=(q.v||0); else g.push({s,v:q.v||0}); }); console.log(l.av.toFixed(0),l.who,'·',l.ex||l.ty,l.key||'',l.ins||l.n,'|',g.map(p=>p.s+' '+(+p.v).toFixed(p.v<10?2:0)).join(', ').slice(0,300)); });

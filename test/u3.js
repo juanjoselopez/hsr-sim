@@ -1,0 +1,2 @@
+const U=require('./ui.js'); const s=U.setup((process.argv[2]||'Evernight,Cyrene,Robin • Summeretto,Hyacine').split(','),process.argv[3]||'1037-moc-1'); const {M}=require('./run.js'); let W;
+const t=Date.now(); const r=U.HSR.simulate(s,{skill:['skill','smart','smart','smart'],ult:['asap','asap','asap','asap'],target:'highest'},{onWorld:w=>{W=w;}}); console.log(Date.now()-t,'ms','av',r.av,'cyc',r.cyc0,r.cleared,'dmg',(r.totalDmg/1e6).toFixed(1),'pasos',W.steps,'turnos',W.turnN,W.warn);

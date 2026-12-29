@@ -1,0 +1,20 @@
+// Banco de pruebas: compara cada porcentaje de daño que dice el texto oficial con los golpes que ejecuta el motor.
+// node test/bench.js [filtro] [v]   → lista los números del texto que ningún golpe reproduce
+const T=require('./run.js'); const {P,M}=T; const W=M.World.prototype; const only=process.argv[2]&&process.argv[2]!=='.'?process.argv[2]:null, verb=process.argv[3];
+let H=[]; const d0=W.dealt; W.dealt=function(x,d,o){ if(d.def.team==='TeamDark') H.push({w:this,act:this.act,at:d.att,own:d.att.creator||d.att.summoner||d.att,def:d.def.uid,pct:d.pct||d.ep||d.bp||0,xp:d.xp||0,split:o.split,type:d.type,st:d.st||0}); return d0.call(this,x,d,o); };
+const names=['Natasha','Tingyun','Gepard']; const res=[];
+const lvp=(e,k,s)=>e.skp(k);
+function cands(L){ const S=new Set(); const add=v=>{ if(v>0) S.add(Math.round(v*1e5)/1e5); }; const G=new Map(); const g=(k,v)=>G.set(k,(G.get(k)||0)+v);
+  let ai=0; const ids=new Map(); for(const h of L){ if(!ids.has(h.act)) ids.set(h.act,++ai); const a=ids.get(h.act); add(h.pct); add(h.xp); add(h.pct*h.split); g(a+'|'+h.def+'|'+h.type,h.pct*h.split); g(a+'|'+h.def+'|'+h.type+'|x',h.xp*h.split); g(a+'|'+h.def+'|'+h.type+'|'+h.pct.toFixed(5),h.pct*h.split); g(a+'|'+h.def,h.pct*h.split); g(a+'||'+h.type,h.pct*h.split); }
+  G.forEach(add); return S; }
+function numbers(d,p){ const r=[]; if(!d) return r; const re=/#(\d+)\[(\w+)\](%?)/g; let m; const t=d.replace(/\n/g,' '); while(m=re.exec(t)){ if(!m[3]) continue; const b=t.slice(Math.max(0,m.index-70),m.index), a=t.slice(re.lastIndex,re.lastIndex+70); const v=p[+m[1]-1]; if(v===undefined) continue;
+    const dmg=/(DMG|damage)( to .{0,40})?,? equal to\s*$/i.test(b)||/DMG equal to [^.]{0,60}(plus|and|\+)\s*$/.test(b)||/^\s*(\w+ )?Elation DMG/.test(a)&&/deal|and |instance|additionally|equal/i.test(b)&&!/increase|receive|takes?/i.test(b.slice(-30)); if(dmg&&!/absorb|offset|block|of their original|DMG taken/i.test(b)) r.push({i:+m[1],v,tr:/True DMG[^.]*equal to\s*$/.test(b),c:b.slice(-46)+'['+(v*100).toFixed(1)+'%]'+a.slice(0,34)}); } return r; }
+for(const c of Object.values(P.ch)) for(const enh of c.enh?[0,1]:[0]) { if(only&&!c.n.includes(only)&&c.id!==only) continue; for(const eid of [0,6]){ H=[]; const src=enh?c.enh:c; let me=null; const uses=new Set();
+    const ela=c.bt==='Elation'; const run=(mode,one,tech,ul)=>{ const D=(one?[1]:[1,2,3]).map(i=>T.dummy({hp:1e12,id:i,name:'D'+i,tough:one?60:1e6})); const al=names.filter(n=>n!==c.n).slice(0,3); const team=[c.id,...al.map(T.id)].map((id,i)=>({id,eid:i?0:eid,enh:i?0:enh,stats:T.DEF,tech:!i&&tech,strat:i?{}:{mode,ult:ul||'asap'}})); const w=M.battle(P,{team,rng:T.rng(11),waves:[D],cycles:6,log:false,dbg:true,hp:true,maxSteps:2e6,onStart:null}); me=w.team4[0]; w.tl; return w; };
+    let err=''; try{ for(const q of [['skill',0,1],['basic',0,0],['every',1,0],['smart',1,1]]) run(q[0],q[1],q[2]); }catch(e){ err=e.message; }
+    const L=H.filter(h=>h.at.name===c.n||h.own&&h.own.name===c.n||h.at.summoner&&h.at.summoner.name===c.n); const S=[...cands(H)]; const TR=H.some(h=>h.type==='TrueDamage'); const has=v=>S.some(s=>Math.abs(s-v)<=Math.max(2e-4,v*0.004));
+    const miss=[]; const chk=(lab,d,p)=>{ for(const n of numbers(d,p)) if(!has(n.v)&&!(n.tr&&TR)) miss.push(lab+': '+n.c); }; let tot=0;
+    if(eid===0){ for(const k in src.sk){ if(/Maze|^M\d/.test(k)&&!/SkillMaze/.test(k)) continue; tot+=numbers(src.sk[k].d,me.skp(k)||[]).length; chk(k,src.sk[k].d,me.skp(k)||[]); } for(const t of src.tr) if(t.d) { tot+=numbers(t.d,t.p).length; chk(t.k,t.d,t.p); } for(const i in P.sv) if(i.startsWith('1'+c.id)) for(const k in P.sv[i].sk) { const s=P.sv[i].sk[k]; const p=s.p[Math.min(s.p.length,6)-1]; tot+=numbers(s.d,p).length; chk('servant '+k,s.d,p); } }
+    else for(const r of src.rk) { tot+=numbers(r.d,r.p).length; chk('E'+r.r,r.d,r.p); }
+    res.push([c.n+(enh?'*':'')+' E'+eid,tot,miss,err,L.length]); } }
+let a=0,b=0; for(const [n,t,m,e,l] of res){ a+=t; b+=m.length; if(m.length||e||!l) console.log(n,'·',t-m.length+'/'+t,e?'ERROR '+e:'',l?'':'SIN DAÑO'); if(verb!=='q') m.forEach(q=>console.log('     ✗',q)); } console.log('TOTAL números de daño comprobados',a-b,'/',a);

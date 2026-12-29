@@ -1,0 +1,10 @@
+// Cobertura de parámetros: qué parámetros de habilidades, rastros y eidolones de cada personaje no llega a leer el guion en ningún combate de prueba
+const T=require('./run.js'); const {P,M}=T; const only=process.argv[2]&&process.argv[2]!=='.'?process.argv[2]:null, verb=process.argv[3];
+const g0=M.get; let used=new Set(), on=true; const map=new WeakMap();
+M.get=function(x,k){ const v=g0(x,k); if(on) used.add(k); return v; };
+const names=['Natasha','Tingyun','Gepard']; let A=0,B=0; const out=[];
+for(const c of Object.values(P.ch)) for(const enh of c.enh?[0,1]:[0]){ if(only&&!c.n.includes(only)&&c.id!==only) continue; used=new Set(); const src=enh?c.enh:c; const run=(mode,one,tech,eid,tough)=>{ const D=(one?[1]:[1,2,3]).map(i=>T.dummy({hp:one?4e5:3e6,id:i,name:'D'+i,tough:tough||60})); const team=[c.id,...names.filter(n=>n!==c.n).slice(0,3).map(T.id)].map((id,i)=>({id,eid:i?0:eid,ex:!i,enh:i?0:enh,stats:T.DEF,tech:!i&&tech,strat:i?{}:{mode}})); return M.battle(P,{team,rng:T.rng(5+eid),waves:[D,D],cycles:8,log:false,hp:true}); };
+  for(const q of [['skill',0,1,6],['basic',0,0,6],['every',1,0,6],['smart',1,1,6],['skill',0,1,0],['every',0,0,2,1e5]]) try{ run(...q); }catch(e){ out.push(c.n+' ERROR '+e.message); }
+  const dyn=src.cfg.dyn; const all={}; for(const k in dyn) if(Array.isArray(dyn[k])) all[dyn[k].join('|')]=all[dyn[k].join('|')]||[]; for(const k in dyn) if(Array.isArray(dyn[k])) all[dyn[k].join('|')].push(k);
+  const miss=[]; let tot=0; for(const q in all){ if(/Maze/.test(q)) continue; tot++; if(!all[q].some(k=>used.has(k))) miss.push(q); } A+=tot; B+=miss.length; if(miss.length) out.push(c.n+(enh?'*':'')+' '+(tot-miss.length)+'/'+tot+(verb?' · '+miss.map(q=>{ const [t,k,i]=q.split('|'); const d=t==='SkillParam'?(src.sk[k]||{}).d:t==='SkillTreeParam'?(src.tr.find(z=>z.k===k)||{}).d:t==='SkillRank'?(src.rk.find(z=>z.k===k||'Rank0'+z.r===k)||{}).d:''; const j=(d||'').indexOf('#'+(+i+1)+'['); return '\n     '+q+' … '+(j<0?'(no está en el texto)':d.slice(Math.max(0,j-70),j+40).replace(/\n/g,' ')); }).join(''):'')); }
+console.log(out.join('\n')); console.log('PARÁMETROS LEÍDOS',A-B,'/',A);

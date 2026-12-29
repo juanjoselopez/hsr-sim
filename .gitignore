@@ -1,0 +1,11 @@
+# Datos extraídos del juego (se generan con tools/)
+tbgd/
+dist/
+plantilla_inicial_*.xlsx
+# Datos personales: builds, UID y sus copias
+archivos/
+tmp/
+*.sqlite
+hsr_builds_*.xlsx
+__pycache__/
+node_modules/
