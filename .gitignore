@@ -1,7 +1,5 @@
-# Datos extraídos del juego (se generan con tools/)
+# Archivos originales del juego (se descargan aparte)
 tbgd/
-dist/
-plantilla_inicial_*.xlsx
 # Datos personales: builds, UID y sus copias
 archivos/
 tmp/
