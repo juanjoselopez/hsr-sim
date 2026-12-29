@@ -72,7 +72,7 @@ function techType(c){ const m=(c.skills||[]).find(s=>s.type==='Maze'); if(!m) re
 function techPlan(team,carryIdx){ const types=team.map(c=>techType(c)); const entry=types[carryIdx]==='ATK'?carryIdx:types.findIndex(t=>t==='ATK'); return {use:types.map((t,i)=>!!t&&(t!=='ATK'||i===entry)),entry,types}; /* solo una técnica de ataque puede iniciar el combate; las zonas especiales se reemplazan en el mapa pero cada una deja su efecto al entrar (visto en partida: Trazacaminos y Cyrene a la vez) */ }
 // =============== CONFIGURACIÓN DEL EQUIPO ===============
 function toEng(cfg,strat,tech,e0){ const st={}; for(const k in cfg.relics||{}){ const v=+cfg.relics[k]; if(!v) continue; const q=TOENG[k]||(/^dmg_/.test(k)?M.rawEl(k.slice(4))+'AddedRatio':null); if(q) st[q]=(st[q]||0)+v; }
-  const c=DB.chars[cfg.id]; return {id:String(cfg.id),name:c?c.name:undefined,eid:cfg.eid||0,ex:!!cfg.ex,enh:!!cfg.enhanced,stats:st,lc:cfg.lc?{id:String(cfg.lc),s:cfg.lcS||1}:null,sets:setPieces(cfg).map(x=>[x.id,x.n]),tech:!!tech,strat:strat||{},e0:e0||0.5}; }
+  const c=DB.chars[cfg.id]; return {id:String(cfg.id),lv:cfg.lv||{},name:c?c.name:undefined,eid:cfg.eid||0,ex:!!cfg.ex,enh:!!cfg.enhanced,stats:st,lc:cfg.lc?{id:String(cfg.lc),s:cfg.lcS||1}:null,sets:setPieces(cfg).map(x=>[x.id,x.n]),tech:!!tech,strat:strat||{},e0:e0||0.5}; }
 /** Panel del personaje fuera de combate (lo que muestra el juego en su ficha). */
 function panel(cfg){ const w=new M.World(pack(),{lvl:80,rng:()=>0.5}); w.init(); w.cfg={}; const e=w.avatar(pack().ch[cfg.id],toEng(cfg)); const el=e.el; return {hp:e.prop('MaxHP'),atk:e.prop('Attack'),def:e.prop('Defence'),spd:e.prop('Speed'),cr:e.prop('CriticalChance'),cd:e.prop('CriticalDamage'),be:e.prop('BreakDamageAddedRatio'),ehr:e.prop('StatusProbability'),effRes:e.prop('StatusResistance'),err:e.prop('SPRatio')-1,heal:e.prop('HealRatio'),elation:e.prop('ElationDamageAddedRatio'),dmg:e.raw('AllDamageTypeAddedRatio'),['dmg_'+uiEl(el)]:e.raw(el+'AddedRatio')}; }
 // =============== ENEMIGOS ===============
@@ -140,7 +140,7 @@ function simulate(setup,policy,opts){ opts=opts||{}; const P=pack(); if(!P) thro
     stage(w){ const L0=w.listen; const nt=new Set(Object.keys(R.on).concat('OnListenTurnBegin')); w.listen=function(name,ev){ if(nt.has(name)){ if(name==='OnListenTurnBegin'&&this.cyc!==last){ last=this.cyc; for(const f of R.cyc) f(this); } for(const f of R.on[name]||[]) f(this,ev||{}); } return L0.call(this,name,ev); };
       if(inf.some(Boolean)) w.refill=function(){ const i=this.wave-1; const q=pool[i]; if(!q||!q.length) return false; const need=(inf[i].field||5)-this.ents.filter(e=>e.kind==='Monster'&&(e.alive||e.limbo)).length; let any=false; for(let k=0;k<need&&q.length;k++){ const e=this.newMon(prep(q.shift())); this.emit(e,'OnEnterBattle',{p:e}); any=true; } return any; };
       if(R.start) R.start(w); w.snap=log?()=>snapOf(w):null; w.rules=R; if(opts.probe!==undefined) w.probe=opts.probe; if(opts.rec) w.dec=[]; w.tecn=TP?TP.use:null; if(opts.onWorld) opts.onWorld(w); }};
-  let w; try{ w=M.battle(P,cfg); }catch(err){ if(cfg.sinGuion) throw err; /* red de seguridad: si el guion de un enemigo falla, se repite con su comportamiento promedio y se avisa */ const r=simulate(setup,policy,Object.assign({},opts,{sinGuion:true})); r.fiab={nivel:'baja',raro:{},pend:[],manual:[],fallo:String(err&&err.message||err)}; return r; }
+  let w; try{ w=M.battle(P,cfg); }catch(err){ if(cfg.sinGuion) throw err; /* red de seguridad: si el guion de un enemigo falla, se repite con su comportamiento promedio y se avisa */ if(opts.strict) throw err; const r=simulate(setup,policy,Object.assign({},opts,{sinGuion:true})); r.fiab={...r.fiab,nivel:'baja',fallo:String(err&&err.message||err)}; return r; }
   const r=resultOf(w,setup,policy,{mode,mons,totalHp,log,R,sample:opts.sample,maxC}); r.fiab=M.fiabilidad(w); return r; }
 const SPLAB={1220:'Aureola',1308:'Sueño fragmentado',1407:'Brote',1408:'Coronaflama',1415:'Recuerdo',1506:'Carga',1511:'Carga'};
 function snapOf(w){ const en=w.team4.map(e=>{ const mx=e.prop('MaxSpecialSP'); if(mx>0) return [e.name,Math.round(e.ssp*10)/10,mx,SPLAB[e.cid]||'Carga']; const m=e.prop('MaxSP'); const k=Object.keys(e.cfg.sl).find(q=>e.cfg.sl[q].SkillType==='Ultra'); const nd=k&&w.ultNeed?w.ultNeed(e,k):0; return [e.name,Math.round(Math.min(e.sp,m)),Math.round(Math.min(nd>0?nd:(e.spNeed||m),m)),'Energía']; });
@@ -199,22 +199,70 @@ const fac=(l,re)=>{ const x=(l.tr||[]).find(q=>re.test(q[0])); return x?x[1]:1; 
 function sampleOf(l){ const b=fac(l,/^Base/); const m=/^Base: ([\d.]+)% × (\d+)/.exec((l.tr[0]||[''])[0])||[0,100,b]; const crit=fac(l,/^Crítico/); return {who:l.own,type:l.src,target:l.tgt,mult:+m[1]/100,scaleVal:+m[2],base:b*fac(l,/Reparto/)*fac(l,/Multiplicador del/),dmgB:fac(l,/Bono de daño/)*fac(l,/Daño final/),cr:l.cr||0,cd:l.cd||0,critM:crit,dM:fac(l,/^DEF/),rM:fac(l,/^RES/),el:uiEl(l.el),vM:fac(l,/Daño recibido/),mM:fac(l,/Reducción/)*fac(l,/Debilitación/),dmg:l.v}; }
 function sampleE(l){ const p=(l.tr||[]).find(q=>/^Punchline/.test(q[0])); const N=p?+/\((\d+)\)/.exec(p[0])[1]:0; return {who:l.own,target:l.tgt,mult:fac(l,/^Multiplicador$/)*fac(l,/Reparto/),P:N,pm:p?p[1]:1,elat:fac(l,/^Exultación/)-1,critM:fac(l,/^Crítico/),merry:fac(l,/Merrymake/)-1,dmg:l.v}; }
 // =============== BÚSQUEDA DE ESTRATEGIA ===============
-function score(mode,r){ if(r.wiped) return -1e15+r.totalDmg; if(r.cleared) return 1e13-(r.cyc0||0)*1e10-r.av*1e6+r.totalDmg/1e6; if(mode==='pf') return r.kills*1e9+r.pctHp*1e8; return r.pctHp*1e12+Math.min(r.totalDmg,1e12)/1e3; }
+function score(mode,r){ if(r.fiab?.fallo) return -1e18; if(r.wiped) return -1e15+r.totalDmg; if(r.cleared) return 1e13-(r.cyc0||0)*1e10-r.av*1e6+r.totalDmg/1e6; if(mode==='pf') return r.kills*1e9+r.pctHp*1e8; return r.pctHp*1e12+Math.min(r.totalDmg,1e12)/1e3; }
 /** Mejora por coordenadas: cambia una decisión a la vez y se queda con lo que mejora el resultado. */
 const enhOf=t=>{ const c=pack().ch[t.id]; const k=c&&(t.enhanced&&c.enh?c.enh:c); return !!k&&Object.entries(k.sk).some(([n,q])=>q.at==='Normal'&&n!=='Skill01'&&q.p&&q.p.length); };
 function* search(setup,opts){ const mode=setup.scenario.mode, n=setup.team.length; const c=Math.max(0,setup.team.findIndex(t=>t.carry)); const base={skill:setup.team.map((t,i)=>i===c?'skill':'smart'),ult:setup.team.map(()=>'asap'),target:mode==='as'?'boss':'highest',critMode:opts.critMode||'expected',startEnergy:opts.startEnergy||1,techniques:opts.techniques!==false};
   const seen=new Map(); const key=p=>p.skill.join()+'|'+p.ult.join()+'|'+p.target; const all=[]; const test=p=>{ const k=key(p); if(seen.has(k)) return seen.get(k); const r=simulate(setup,p,{seed:opts.seed||7}); const x={policy:p,r,score:score(mode,r)}; seen.set(k,x); all.push(x); return x; };
   let best=test(base); yield [all.length,best]; const dims=[]; for(let i=0;i<n;i++) dims.push(['skill',i,i===c?(enhOf(setup.team[i])?['skill','enh','every','basic','smart']:['skill','every','basic','smart']):['smart','skill','every','basic']]); dims.push(['target',null,mode==='as'?['boss','break']:['highest','lowest','break','boss','marks']]); for(let i=0;i<n;i++) dims.push(['ult',i,i===c?['asap','broken']:['asap','carry']]);
   for(let pass=0;pass<(opts.passes||2);pass++){ const b0=best; for(const [d,i,O] of dims){ for(const v of O){ const p=Object.assign({},best.policy,{skill:best.policy.skill.slice(),ult:best.policy.ult.slice()}); if(d==='target') p.target=v; else p[d][i]=v; const x=test(p); if(x.score>best.score) best=x; yield [all.length,best]; } } if(best===b0) break; }
-  if(opts.refine!==0){ const dos=mode!=='pf'&&opts.seguro!==false, oR=dos&&opts.ms?Object.assign({},opts,{ms:opts.ms*0.4}):opts; const f=refine(setup,best,mode,oR); let v; for(;;){ const q=f.next(); if(q.done){ v=q.value; break; } yield [all.length+q.value[0],q.value[1]]; } all.sort((a,b)=>b.score-a.score); const top=v.x; let n=all.length+v.n; if(top!==best) all.unshift(top);
-    /* la misma forma de jugar con otra suerte: semillas distintas de las que se usaron para buscar */ const otras=function*(pol){ const L=[]; for(const z of PRUEBA){ L.push(lite(simulate(setup,pol,{seed:z}))); n++; yield [n,top]; } return L; }; const suerte={plan:[],base:[]}; const variantes=[];
-    if(mode!=='pf'){ suerte.plan=yield* otras(top.policy); variantes.push({id:'rapida',policy:top.policy,seed:opts.seed||7,suerte:suerte.plan,r:top.r}); }
-    if(dos){ const g=seguro(setup,top,all.filter(x=>!x.policy.plan),mode,{ms:opts.ms?opts.ms*0.6:0,max:opts.maxSeguro}); let q; for(;;){ q=g.next(); if(q.done) break; yield [n+q.value,top]; } n+=q.value.n; const V=q.value; const ord=V.R.map((r,i)=>[costo(mode,r),i]).sort((a,b)=>a[0]-b[0]); const med=ord[Math.floor(ord.length/2)][1]; variantes.push({id:'segura',policy:V.policy,seed:SUERTES[med],suerte:yield* otras(V.policy),r:V.R[med]}); }
-    return {mode,ranked:all,tested:n,refined:top!==best?best:null,suerte,variantes}; }
-  all.sort((a,b)=>b.score-a.score); return {mode,ranked:all,tested:all.length}; }
+  all.sort((a,b)=>b.score-a.score);
+  let nTest=all.length, top=best, refined=null;
+  const dos=mode!=='pf'&&opts.seguro!==false&&opts.refine!==0;
+  const variantes=[];
+  if(opts.refine!==0){
+    const budget=dos&&opts.ms?{...opts,ms:opts.ms*0.4}:opts;
+    const f=refine(setup,best,mode,budget);
+    for(;;){
+      const q=f.next();
+      if(q.done){ top=q.value.x; nTest+=q.value.n; break; }
+      yield [all.length+q.value[0],q.value[1]];
+    }
+    if(top!==best){ all.unshift(top); refined=best; }
+  }
+  // Sin informe adicional se conserva la API de la búsqueda breve en Node.
+  const evaluate=opts.validationRuns>0;
+  if(!evaluate&&(opts.refine===0||mode==='pf')) return {mode,ranked:all,tested:nTest,refined};
+  variantes.push({id:'rapida',policy:top.policy,seed:opts.seed||7,r:top.r});
+  if(dos){
+    const g=seguro(setup,top,all.filter(x=>!x.policy.plan),mode,{ms:opts.ms?opts.ms*0.6:0,max:opts.maxSeguro});
+    let V;
+    for(;;){
+      const q=g.next();
+      if(q.done){ V=q.value; nTest+=V.n; break; }
+      yield [nTest+q.value,top];
+    }
+    const ord=V.R.map((r,i)=>[costo(mode,r),i]).sort((a,b)=>a[0]-b[0]);
+    const med=ord[Math.floor(ord.length/2)][1];
+    variantes.push({id:'segura',policy:V.policy,seed:SUERTES[med],r:V.R[med]});
+  }else if(evaluate){
+    // También en búsqueda rápida: comparar alternativas con otras semillas.
+    for(const x of all.slice(1,3)) variantes.push({id:'general'+variantes.length,policy:x.policy,seed:opts.seed||7,r:x.r});
+  }
+  const val=M.validation, selection=PRUEBA.filter(z=>z!==((opts.seed||7)>>>0));
+  const holdout=evaluate?val.seeds(opts.validationRuns,[...SUERTES,...PRUEBA,opts.seed||7]):[];
+  function* measure(v,seeds,phase){
+    const rows=[];
+    for(const seed of seeds){
+      const r=simulate(setup,v.policy,{seed});
+      rows.push(val.trial(r,seed));
+      yield [++nTest,top,phase];
+    }
+    return rows;
+  }
+  for(const v of variantes) v.selection=yield* measure(v,selection,'Comparando planes');
+  const sel=variantes.slice().sort((a,b)=>val.compare(mode,a.selection,b.selection))[0];
+  // No volver a seleccionar a partir de los ensayos reservados.
+  for(const v of variantes){
+    v.suerte=evaluate?yield* measure(v,holdout,'Validando planes'):v.selection;
+    v.summary=val.summary(v.suerte);
+  }
+  return {mode,ranked:all,tested:nTest,refined,suerte:{plan:variantes[0].suerte,base:[]},
+    variantes,sel,recommended:sel.id,independent:evaluate};
+}
 const lite=r=>({cleared:r.cleared,cyc0:r.cyc0,av:r.av,pctHp:r.pctHp,wiped:r.wiped});
 /** Costo de una run: cuándo termina y, a igualdad, cuán pronto se fue la VIT enemiga. */
-const costo=(mode,r)=>r.wiped?1e9-r.totalDmg/1e6:r.cleared&&mode!=='pf'?(r.cyc0||0)*1000+r.av+0.25*r.meanAV:1e8-score(mode,r)/1e9;
+const costo=(mode,r)=>r.fiab?.fallo?1e12:r.wiped?1e9-r.totalDmg/1e6:r.cleared&&mode!=='pf'?(r.cyc0||0)*1000+r.av+0.25*r.meanAV:1e8-score(mode,r)/1e9;
 /** Jugada a jugada: recorre las decisiones en orden y prueba en cada una la alternativa (básico/habilidad, cuándo la definitiva, a quién). */
 function* refine(setup,best,mode,opts){ const max=opts.refine||600, fin=opts.ms?performance.now()+opts.ms:Infinity; const run=pol=>simulate(setup,pol,{seed:opts.seed||7,rec:true}); let pol=Object.assign({},best.policy,{plan:{}}), r=run(pol), c=costo(mode,r), n=1, x={policy:pol,r,score:score(mode,r)}, any=false;
   for(let pass=0;pass<3&&n<max;pass++){ let gain=false; for(let i=0;i<r.dec.length&&n<max&&performance.now()<fin;i++){ const d=r.dec[i]; let bp=null, br=null, bc=c; for(const v of d.alt){ if(v===d.v||n>=max) continue; const p=Object.assign({},pol,{plan:Object.assign({},pol.plan,{[d.k]:v})}); const q=run(p); n++; const z=costo(mode,q); if(z<bc-1e-6){ bc=z; bp=p; br=q; } yield [n,x]; } if(bp){ pol=bp; r=br; c=bc; gain=any=true; x={policy:pol,r,score:score(mode,r)}; yield [n,x]; } } if(!gain||performance.now()>fin) break; }
@@ -234,7 +282,7 @@ function* seguro(setup,rapida,generales,mode,opts){ const t0=performance.now(), 
   if(!gano||n>=max||performance.now()-t0>ms) break; }
   return {policy:m.p,R:m.R,c:med(m),n}; }
 function optimize(setup,opts){ const g=search(setup,opts||{}); for(;;){ const q=g.next(); if(q.done) return q.value; } }
-async function optimizeAsync(setup,opts,onP){ const g=search(setup,opts||{}); let t=performance.now(); for(;;){ const q=g.next(); if(q.done) return q.value; if(performance.now()-t>60){ if(onP) onP(q.value[0],q.value[1]); await new Promise(z=>setTimeout(z,0)); t=performance.now(); } } }
+async function optimizeAsync(setup,opts,onP){ const g=search(setup,opts||{}); let t=performance.now(); for(;;){ const q=g.next(); if(q.done) return q.value; if(performance.now()-t>60){ if(onP) onP(q.value[0],q.value[1],q.value[2]); await new Promise(z=>setTimeout(z,0)); t=performance.now(); } } }
 const API={secuenciaTxt,jugadaTxt,seguro,SUERTES,lite,CORRO_SALA:M.CORRO&&M.CORRO.salas,fuse,refine,loadDB,DB,MANUAL:{},kitOf,skillLevels,techType,techPlan,simulate,optimize,optimizeAsync,panel,setPieces,score,PROP,ELEMS,K,toEng,ELATION_BASE:7535.107,BREAK_BASE:3767.5533,setPack(p){ P=p; },get pack(){ return pack(); },fill};
 G.HSR=API; if(typeof module!=='undefined') module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

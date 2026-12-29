@@ -18,7 +18,8 @@ M.get=function(x,k){ let v;
   if(x.m){ v=x.m.dyn[k]; if(v!==undefined) return v; }
   const a=x.a||(x.m&&x.m.ab); if(a){ v=a.dyn[k]; if(v!==undefined) return v; }
   const c=x.c; if(c){ v=c.dyn[k]; if(v!==undefined) return v; if(k==='StanceUnit') return 30; if(k==='CasterLevel') return c.lvl||80; if(k==='CasterBreakBaseDamage') return x.w.brk; }
-  const cs=M.CONST[k]; if(cs) return typeof cs[0]==='function'?cs[0](x):cs[0]; const ek=M.EVVAR[k]; if(ek){ const e=x.ev||{}; if(ek==='chg') return e.chg||0; if(ek==='dmg') return e.d?e.d.dmg:-(e.chg||0); return (x.o||x.c).prop('MaxHP'); }
+  const cs=M.CONST[k]; if(cs&&cs[1]==='e'&&x.w) (x.w.estimadas??=new Set()).add(cs[2]);
+  if(cs) return typeof cs[0]==='function'?cs[0](x):cs[0]; const ek=M.EVVAR[k]; if(ek){ const e=x.ev||{}; if(ek==='chg') return e.chg||0; if(ek==='dmg') return e.d?e.d.dmg:-(e.chg||0); return (x.o||x.c).prop('MaxHP'); }
   const si=STN[k]; if(si!==undefined){ const e=x.c, w=x.w; let s=null; const ab=x.a||(x.m&&x.m.ab); if(ab&&e){ const own=e.skills?e:(e.creator||e); const q=w.skOfAb(own,ab.name); s=q&&own.skills&&own.skills[q]; } if((!s||!s.st[si])&&w.act&&w.act.sk&&w.act.sk.st&&w.act.sk.st[si]) s=w.act.sk; return s&&s.st?s.st[si]||0:0; } // dureza de la habilidad: principal / todos / adyacentes
   if(x.w.dbg) x.w.miss[k]=(x.w.miss[k]||0)+1; return 0; };
 M.scopeObj=function(x,scope,ent){ switch(scope){ case 'ContextModifier': return x.m||x.a||x.c; case 'ContextAbility': return x.a||(x.m&&x.m.ab)||x.c; case 'ContextTaskTemplate': return x.T||x.m||x.a||x.c;
@@ -35,6 +36,6 @@ M.readInfo=function(ent,r,par){ const [t,k,i]=r; par=par||{};
   if(t==='SkillRank'){ if(par.rank&&(!k||k==='None')) return par.rank[i]||0; const p=ent.rks&&ent.rks[k]||ent.summoner&&ent.summoner.rks&&ent.summoner.rks[k]; return p&&p.on!==false&&(p.on||p.on===undefined)?p.p[i]||0:0; }
   if(t==='SkillEquip') return par.equip?par.equip[i]||0:0; if(t==='SkillRelic') return par.relic?par.relic[i]||0:0; if(t==='BattleEvent') return par.be?par.be[i]||0:0; return 0; };
 M.initDyn=function(ent,def,par,extra,own){ // own: ámbito de habilidad; una variable «sin valor» no tapa la de la unidad
-  const d=Object.create(null); if(def) for(const k in def){ if(ENG[k]) continue; const r=def[k]; if(M.EVVAR[k]) continue; if(Array.isArray(r)) d[k]=M.readInfo(ent,r,par); else if(!own||ent.dyn[k]===undefined){ if(M.CONST[k]&&typeof M.CONST[k][0]==='function') continue; d[k]=M.CONST[k]?M.CONST[k][0]:+r||0; } } if(extra) for(const k in extra) d[k]=extra[k]; return d; };
+  const d=Object.create(null); if(def) for(const k in def){ if(ENG[k]) continue; const r=def[k]; if(M.EVVAR[k]) continue; if(Array.isArray(r)) d[k]=M.readInfo(ent,r,par); else if(!own||ent.dyn[k]===undefined){ if(M.CONST[k]&&typeof M.CONST[k][0]==='function') continue; if(M.CONST[k]?.[1]==='e'&&ent.w) (ent.w.estimadas??=new Set()).add(M.CONST[k][2]); d[k]=M.CONST[k]?M.CONST[k][0]:+r||0; } } if(extra) for(const k in extra) d[k]=extra[k]; return d; };
 if(typeof module!=='undefined') module.exports=M;
 })(typeof window!=='undefined'?window:globalThis);

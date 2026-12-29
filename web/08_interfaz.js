@@ -107,7 +107,7 @@ function loadAll(){
   HSR.loadDB({chars:D.chars,lcs:D.lcs,sets:D.sets,kits:D.kits,constants:D.constants,endgame:null});
   SCEN=D.scenarios;
   const v=D.versions[0];
-  $('#hdr').innerHTML=`Base de datos: versión ${v?v.version:'?'} · ${D.chars.length} personajes · ${D.lcs.length} conos · ${D.sets.length} sets · ${D.enemies.length} enemigos · ${SCEN.length} salas · ${DBX.count('builds')} builds${HSR.DB.errors.length?` · <span style="color:var(--warn)">${HSR.DB.errors.length} errores de código (ver Datos)</span>`:''}`;
+  $('#hdr').innerHTML=`Simulador 5.9 · Guiones ${HSR.pack.ver} · Base de datos ${v?v.version:'?'} · ${D.chars.length} personajes · ${D.lcs.length} conos · ${D.sets.length} sets · ${D.enemies.length} enemigos · ${SCEN.length} salas · ${DBX.count('builds')} builds${HSR.DB.errors.length?` · <span style="color:var(--warn)">${HSR.DB.errors.length} errores de código (ver Datos)</span>`:''}`;
   document.querySelectorAll('#nav button').forEach(b=>b.disabled=false);
   renderSim(); renderBuilds(); renderCatalog(); renderEnemies(); renderMech(); renderData();
   VF.id=null; $('#t-ver').innerHTML='';
@@ -233,6 +233,10 @@ function slotHtml(s,i,mode){ // mode: 'sim' | 'build'
     <div class="pk-lbl">Personaje</div>${pkBtn('id',pic(c.icon,c.name,c.element,44),`<b>${c.name}</b><span class="note">${ES_EL[c.element]} · ${ES_PATH[c.path]}${buildsOf(c.id).length?` · ${buildsOf(c.id).length} build(s)`:''}</span>`)}
     ${mode==='sim'?`<div class="pk-lbl">Build</div>${pkBtn('build','<span class="pk-ico">🧩</span>',(()=>{ const b=bl.find(x=>x.build_id===s.buildId); return b?`<b>${b.mi_build?'★ ':''}${b.nombre}</b><span class="note">${b.notas?b.notas.slice(0,60):'Build guardada'}</span>`:`<b>Plantilla automática</b><span class="note">${bl.length?bl.length+' build(s) guardada(s) disponibles':'Sin builds guardadas para este personaje'}</span>`; })())}`:''}
     ${extLinks('char',c)}<div style="margin:4px 0">${isManual(c.id)?'':'<span class="tag auto">Sin guion: no se puede simular</span>'}<span class="tag">${elImg(c.element,13)} ${ES_EL[c.element]}</span><span class="tag">${pathImg(c.path,13)} ${ES_PATH[c.path]}</span>${c.memosprite?'<span class="tag">Mnemoduende: '+(c.memosprite.nameEs||c.memosprite.name)+'</span>':''}</div>
+    <details><summary>Rastros · ${HSRB.LEVELS.map(([k,,,max])=>s.lv?.[k]||max).join(' / ')}</summary>
+      <div class="note">Niveles base antes de eidolones. Vacío usa el máximo.</div>
+      <div class="adj">${HSRB.LEVELS.map(([k,,label,max])=>`<label>${label}<select data-lv="${k}">${opt('',s.lv?.[k]||'','Máx. ('+max+')')}${Array.from({length:max},(_,i)=>opt(i+1,s.lv?.[k],i+1)).join('')}</select></label>`).join('')}</div>
+    </details>
     <div class="note">Eidolón (activar uno incluye los anteriores)</div>
     <div class="eid">${[0,1,2,3,4,5,6].map(k=>`<button data-e="${k}" class="${k<=s.eid&&(k>0||s.eid===0)?'on':''}" title="${k&&c.eidolons[k-1]?c.eidolons[k-1].name:'Sin eidolones'}">E${k}</button>`).join('')}</div>
     ${c.ex?`<label class="exbox" title="${(c.ex.descEs||c.ex.desc).replace(/"/g,'&quot;')}"><input type="checkbox" data-f="ex" ${s.ex?'checked':''}> <b>EX</b> Eidolón de afinidad: ${c.ex.nameEs||c.ex.name} <span class="note">(opcional, independiente del E0–E6)</span></label>`:''}
@@ -264,6 +268,12 @@ function bindSlot(div,s,rerender,mode){
     else if(f==='lc') lcPicker(btn,c0,s.lc,id=>{ s.lc=id||null; rerender(); });
     else setPicker(btn,f==='planar',s[f],c0,id=>{ s[f]=id||null; rerender(); }); });
   const cr=div.querySelector('[data-f=carry]'); if(cr) cr.onchange=()=>{ cur.team.forEach(t=>t.carry=false); s.carry=true; rerender(); };
+  div.querySelectorAll('[data-lv]').forEach(el=>el.onchange=()=>{
+    s.lv=s.lv||{};
+    if(el.value) s.lv[el.dataset.lv]=+el.value;
+    else delete s.lv[el.dataset.lv];
+    rerender();
+  });
   div.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ s.eid=+b.dataset.e; rerender(); });
   const en=div.querySelector('[data-f=enhanced]'); if(en) en.onchange=()=>{ s.enhanced=en.checked; rerender(); };
   const exb=div.querySelector('[data-f=ex]'); if(exb) exb.onchange=()=>{ s.ex=exb.checked; rerender(); };
@@ -303,12 +313,14 @@ function renderSim(){
     <div class="grid4" id="team"></div>
     <p class="note">Al elegir un personaje se carga su build marcada como ★ Mi build si existe; si no, una plantilla automática según su rol. Las estadísticas salen de la base del personaje + cono + rastros + sets (4 piezas o 2+2) + ornamento + reliquias.</p></div>
   <div class="card"><h2>3 · Simular</h2>
-    <div class="row"><label>Crítico<select id="critMode"><option value="expected">Valor esperado</option><option value="random">Aleatorio (semilla)</option></select></label>
+    <div class="row"><label>Crítico<select id="critMode"><option value="expected">Valor esperado</option><option value="random" selected>Aleatorio (semilla)</option></select></label>
     <label>Energía inicial<select id="startE"><option value="1">50% (normal)</option><option value="2">100%</option></select></label>
-    <label style="flex-direction:row;gap:6px;align-items:center" title="Los enemigos hacen daño según sus habilidades, los aliados pueden caer, cuentan curas, escudos y efectos de sala sobre la vida"><input type="checkbox" id="hpOn"> Considerar la vida de los aliados</label>
+    <label style="flex-direction:row;gap:6px;align-items:center" title="Los enemigos hacen daño según sus habilidades, los aliados pueden caer, cuentan curas, escudos y efectos de sala sobre la vida"><input type="checkbox" id="hpOn" checked> Considerar la vida de los aliados</label>
     <label>Técnicas<select id="tech"><option value="1">Según el plan de abajo</option><option value="0">No usar ninguna</option></select></label>
     <label>Búsqueda<select id="prof"><option value="90">Jugada a jugada (hasta 1 min y medio)</option><option value="300">A fondo (hasta 5 min)</option><option value="0">Rápida (solo estrategias generales)</option></select></label>
-    <button class="btn" id="run">Buscar la mejor estrategia</button><span class="spin" id="spin">Probando combinaciones…</span></div>
+    <label>Validación por plan<select id="validationRuns"><option value="12">12 ensayos</option><option value="32" selected>32 ensayos</option><option value="100">100 ensayos</option></select></label>
+    <button class="btn" id="run">Comparar estrategias</button><span class="spin" id="spin">Probando combinaciones…</span></div>
+    <p class="note">La selección y la validación usan semillas distintas. La validación ocurre después de la búsqueda y suma tiempo. Para decidir una inversión, conserva los críticos aleatorios y la vida de los aliados.</p>
     <div id="techPlan"></div></div>`;
   $('#preset').onchange=()=>{ const v=$('#preset').value; if(v.startsWith('p')) loadTeam(PRESETS[+v.slice(1)][1]); else loadEquipo(v.slice(2)); };
   $('#scen').onchange=()=>loadScen($('#scen').value);
@@ -329,7 +341,16 @@ function loadEquipo(id){ const e=DBX.rows('equipos','equipo_id=?',[id])[0]; if(!
   cur.team=[e.build_1,e.build_2,e.build_3,e.build_4].map((bid,i)=>{ const b=bid&&DBX.rows('builds','build_id=?',[bid])[0]; return Object.assign(b?HSRB.slotFromBuild(b):Object.assign(slotFor(D.chars[i])),{carry:(e.dps||1)===i+1}); });
   $('#eqName').value=e.nombre; renderTeam(); }
 function saveEquipo(){ const name=$('#eqName').value.trim()||cur.team.map(s=>charById(s.id).name.split(' ')[0]).join(' · ');
-  const ids=cur.team.map((s,i)=>{ if(s.buildId&&DBX.rows('builds','build_id=?',[s.buildId])[0]) return s.buildId; const id=`b-${Date.now().toString(36)}-${i}`; DBX.upsert('builds',HSRB.buildFromSlot(s,id,`${charById(s.id).name} · equipo ${name}`,charById(s.id).name,false),false); s.buildId=id; return id; });
+  const ids=cur.team.map(s=>{
+    const prev=s.buildId&&DBX.rows('builds','build_id=?',[s.buildId])[0];
+    const c=charById(s.id), id=VB.nuevoId('b');
+    const row=HSRB.buildFromSlot(s,id,c.name+' · equipo '+name,c.name,false);
+    if(prev&&VB.igual(row,prev)) return s.buildId;
+    // Una variante de inversión no debe sobrescribir la build de origen.
+    DBX.upsert('builds',row,false);
+    s.buildId=id;
+    return id;
+  });
   const eid='e-'+norm(name).replace(/[^a-z0-9]+/g,'-').slice(0,40);
   DBX.upsert('equipos',{equipo_id:eid,nombre:name,build_1:ids[0],build_2:ids[1],build_3:ids[2],build_4:ids[3],dps:cur.team.findIndex(s=>s.carry)+1,sala_id:cur.scen&&cur.scen.key},false);
   renderSim(); renderBuilds(); }
@@ -367,14 +388,14 @@ function renderTech(){ const box=$('#techPlan'); if(!box||!cur.team.length) retu
   box.querySelectorAll('[data-tu]').forEach(cb=>cb.onchange=()=>{ const i=+cb.dataset.tu; T.use[i]=cb.checked; renderTech(); });
 }
 function corroUI(){ const n=+(($('#corroN')||{}).value||0), a=+(($('#corroA')||{}).value||0); return n||a?{nivel:n,ayuda:a}:null; }
-function buildSetup(){ const sc=cur.scen; return {scenario:{name:`${MODE_ES[sc.mode]} · ${sc.groupEs||sc.group} · ${sc.nodeName}`,mode:sc.mode,cycles:+$('#cycles').value||sc.cycles,buff:sc.buff,corro:corroUI(),waves:JSON.parse(JSON.stringify(cur.waves))},
+function buildSetup(){ const sc=cur.scen; return {packVer:String(HSR.pack.ver),dataVer:String(D.versions[0]?.version||'?'),scenario:{name:`${MODE_ES[sc.mode]} · ${sc.groupEs||sc.group} · ${sc.nodeName}`,mode:sc.mode,cycles:+$('#cycles').value||sc.cycles,buff:sc.buff,corro:corroUI(),waves:JSON.parse(JSON.stringify(cur.waves))},
   team:cur.team.map(s=>HSRB.cfgFromSlot(s,charById(s.id))), maxCycles:+$('#cycles').value||sc.cycles, owned:DBX.rows('builds').filter(b=>b.mi_build&&!b.dueno).map(b=>String(b.personaje_id)), hp:!!($('#hpOn')&&$('#hpOn').checked), tech:cur.tech&&cur.tech.sig===techSig()?{use:cur.tech.use.map((u,i)=>u&&(cur.tech.types[i]!=='ATK'||cur.tech.entry===i)),entry:cur.tech.entry}:undefined}; }
 async function run(){
   const sp=$('#spin'); sp.style.display='inline'; $('#run').disabled=true; sp.textContent='Preparando…'; await new Promise(z=>setTimeout(z,30));
-  try{ const setup=buildSetup(); const t0=performance.now(); const tech=$('#tech').value==='1';
-      const o=await HSR.optimizeAsync(setup,{critMode:$('#critMode').value,startEnergy:+$('#startE').value,techniques:tech,refine:+$('#prof').value?2000:0,ms:+$('#prof').value*1000},(n,b)=>{ sp.textContent=`${n} variantes probadas · mejor hasta ahora: ${headline(setup.scenario.mode,b.r,setup).join(' ')}`; });
-      const V=o.variantes||[]; if(V.length) o.sel=V.slice().sort((a,b)=>mediaVar(a)-mediaVar(b))[0]; const best=o.sel||o.ranked[0]; const sample={}; const det=HSR.simulate(setup,best.policy,{log:true,seed:o.sel?o.sel.seed:7,sample});
-      LAST={setup,o,det,sample,slots:JSON.parse(JSON.stringify(cur.team)),scen:cur.scen,ms:performance.now()-t0};
+  try{ const setup=buildSetup(), slots=JSON.parse(JSON.stringify(cur.team)), scen=cur.scen; const t0=performance.now(); const tech=$('#tech').value==='1';
+      const o=await HSR.optimizeAsync(setup,{validationRuns:+$('#validationRuns').value,critMode:$('#critMode').value,startEnergy:+$('#startE').value,techniques:tech,refine:+$('#prof').value?2000:0,ms:+$('#prof').value*1000},(n,b,phase)=>{ if(phase){ sp.textContent=phase+' · '+n+' simulaciones'; return; } sp.textContent=`${n} variantes probadas · mejor hasta ahora: ${headline(setup.scenario.mode,b.r,setup).join(' ')}`; });
+      const best=o.sel||o.ranked[0]; const sample={}; const det=HSR.simulate(setup,best.policy,{log:true,seed:o.sel?o.sel.seed:7,sample});
+      LAST={setup,o,det,sample,slots,scen,ms:performance.now()-t0};
       renderResults(setup,o,det,sample,performance.now()-t0); tab('res');
   }catch(e){ console.error(e); $('#t-res').innerHTML=`<div class="card warnbox">Error en la simulación: ${e.message}</div>`; tab('res'); }
   sp.style.display='none'; sp.textContent='Probando combinaciones…'; $('#run').disabled=false;
@@ -538,25 +559,37 @@ const cicTxt=x=>x.wiped?'cae el equipo':x.cleared?(x.cyc0===1?'1 ciclo':x.cyc0+'
 /** Qué tan confiable es una sala: lo que dijo la auditoría (6 equipos por sala) y lo que se vio en esta simulación. */
 const PENDIENTE={AttachAvatarChange:'un aliado transformado por el jefe sigue usando sus habilidades de siempre',DetachAvatarChange:'un aliado transformado por el jefe sigue usando sus habilidades de siempre',EOCFKGFAPHJ:'no se usa la habilidad especial que el jefe le presta a un aliado',MHJOIIOMENF:'no se usa la habilidad especial que el jefe le presta a un aliado',MOPOKJECALI:'no se usa la habilidad especial que el jefe le presta a un aliado',DGAOCHGKJKJ:'no se usa la habilidad especial que el jefe le presta a un aliado',ShowBattleCardBuffSelection:'no se eligen las cartas que ofrece el jefe',IMNNDJAAKBC:'una condición del escenario del jefe no se pudo identificar'};
 const pendTxt=L=>[...new Set((L||[]).map(k=>PENDIENTE[k]||'una instrucción del guion no se interpretó ('+k+')'))].join('; ');
-function confSala(key){ const c=(window.HSR_PACK||{}).conf&&window.HSR_PACK.conf[key]; if(!c) return ''; const t=c.video?'<b>Comparada con una partida real.</b> Los enemigos ejecutan su guion oficial y se cotejaron golpe a golpe con un video del juego en esta misma sala. Vale para el equipo de ese video; con otros equipos el motor es el mismo, pero no se ha contrastado.':c.n==='alta'?'<b>Fiabilidad alta.</b> Los enemigos ejecutan su guion oficial completo y nada raro apareció al probarla con 6 equipos. Aún no se ha comparado con una partida real.':`<b>Fiabilidad ${c.n}.</b> Los enemigos ejecutan su guion oficial, pero ${[pendTxt(c.pend),c.raro.length?'con algún equipo de prueba el combate se atascó un rato ('+c.raro.join(', ')+')':''].filter(Boolean).join('; ')}.`; return `<div class="${c.video||c.n==='alta'?'okbox':'warnbox'}">${t}</div>`; }
-function fiabHtml(r){ const f=r.fiab; if(!f) return ''; if(f.fallo) return `<div class="warnbox"><b>Resultado poco fiable:</b> el guion de un enemigo falló y se usó su comportamiento promedio.</div>`; const raro=Object.entries(f.raro||{}).map(([k,v])=>`${k} durante ${v} VA`); if(raro.length) return `<div class="warnbox"><b>Resultado poco fiable:</b> pasó algo que en el juego no debería ocurrir (${raro.join('; ')}). Probablemente hay una mecánica mal ejecutada en esta sala o en este equipo.</div>`; if((f.pend||[]).length) return `<div class="warnbox"><b>Fiabilidad media:</b> ${pendTxt(f.pend)}.</div>`; return ''; }
+function confSala(key){
+  const c=HSR.pack.conf?.[key];
+  if(!c) return '';
+  const count=c.v.media+c.v.baja;
+  return `<div class="${count?'warnbox':'okbox'}">Pruebas de esta sala · ${count} de ${count+c.v.alta} combates con avisos. ${c.video?'Existe una grabación de referencia para una composición específica. ':''}${asText([pendTxt(c.pend),...c.raro,...(c.avisos||[])].filter(Boolean).join(' · '))}</div>`;
+}
+function fiabHtml(r){ const f=r.fiab; if(!f) return ''; if(f.fallo) return `<div class="warnbox"><b>Resultado poco fiable</b> · Falló la ejecución y se usó la IA de respaldo.</div>`; const raro=Object.entries(f.raro||{}).map(([k,v])=>`${k} durante ${v} VA`); if(raro.length) return `<div class="warnbox"><b>Resultado poco fiable:</b> pasó algo que en el juego no debería ocurrir (${raro.join('; ')}). Probablemente hay una mecánica mal ejecutada en esta sala o en este equipo.</div>`; if(f.avisos?.length||f.estimadas?.length) return `<div class="warnbox">Avisos de esta partida · ${HSRM.validation.reasons(f).map(asText).join(' · ')}</div>`; if((f.pend||[]).length) return `<div class="warnbox"><b>Fiabilidad media:</b> ${pendTxt(f.pend)}.</div>`; return ''; }
 /** Cuánto de lo que usa este equipo en esta sala ya se vio funcionar en una partida grabada. Va por pieza de guion, no por equipo (test/cobertura.js). */
-function cobHtml(setup){ const C=(window.HSR_PACK||{}).cob; if(!C||!C.ch) return ''; const L=[]; setup.team.forEach(t=>{ const c=C.ch[t.id]; if(!c) return; const x=t.lc&&C.lc[t.lc.id||t.lc]; L.push([t.name||(HSR.DB&&HSR.DB.chars[t.id]||{}).name||t.id,c[0]+(x?x[0]:0),c[1]+(x?x[1]:0),c[2]]); }); const ya=new Set(); (setup.scenario.waves||[]).flat().forEach(e=>{ const id=String(e.mid||e.id), c=C.en[id]; if(!c||ya.has(id)) return; ya.add(id); L.push([e.nameEs||e.name,c[0],c[1],c[2],true]); }); if(!L.length) return ''; const pc=(a,b)=>b?Math.round(100*a/b):100; const T=pc(L.reduce((s,q)=>s+q[1],0),L.reduce((s,q)=>s+q[2],0));
-  const F={}; L.forEach(q=>q[3].forEach(([f,a,b])=>{ if(f===C.fam.length-1||b-a<2||a/b>0.7) return; (F[f]=F[f]||[]).push(q[0]); })); const peor=Object.entries(F).sort((a,b)=>b[1].length-a[1].length).slice(0,5); return `<details class="${T>=85?'okbox':'warnbox'}" id="cobBox"><summary><b>Comprobado con partidas reales: ${T} %</b> de las mecánicas que se usan aquí.${peor.length?' Lo menos comprobado: '+peor.slice(0,3).map(q=>C.fam[q[0]].toLowerCase()).join(', ')+'.':''}</summary><div style="margin-top:6px">${L.map(q=>`${q[0]}: ${pc(q[1],q[2])} %`).join(' · ')}</div>${peor.length?'<div style="margin-top:6px">'+peor.map(q=>`<b>${C.fam[q[0]]}</b>: ${[...new Set(q[1])].join(', ')}`).join('<br>')+'</div>':''}<div class="note" style="margin-top:6px">El resto sigue el guion oficial del juego, pero todavía no se ha visto en un video. Un porcentaje bajo no significa que esté mal, sino que ahí es donde podría haber un error sin descubrir.</div></details>`; }
+function cobHtml(setup){ const C=(window.HSR_PACK||{}).cob; if(!C||!C.ch) return ''; const L=[]; setup.team.forEach(t=>{ const c=C.ch[t.id]; if(!c) return; const x=t.lc&&C.lc[t.lc.id||t.lc]; L.push([t.name||(HSR.DB&&HSR.DB.chars[t.id]||{}).name||t.id,c[0]+(x?x[0]:0),c[1]+(x?x[1]:0),c[2]]); }); const ya=new Set(); (setup.scenario.waves||[]).flatMap(x=>Array.isArray(x)?x:x.pool||[]).forEach(e=>{ const id=String(e.mid||e.id), c=C.en[id]; if(!c||ya.has(id)) return; ya.add(id); L.push([e.nameEs||e.name,c[0],c[1],c[2],true]); }); if(!L.length) return ''; const pc=(a,b)=>b?Math.round(100*a/b):'—'; const T=pc(L.reduce((s,q)=>s+q[1],0),L.reduce((s,q)=>s+q[2],0));
+  const F={}; L.forEach(q=>q[3].forEach(([f,a,b])=>{ if(f===C.fam.length-1||b-a<2||a/b>0.7) return; (F[f]=F[f]||[]).push(q[0]); })); const peor=Object.entries(F).sort((a,b)=>b[1].length-a[1].length).slice(0,5); return `<details class="${T>=85?'okbox':'warnbox'}" id="cobBox"><summary><b>Cobertura histórica · ${T} %</b> de los componentes de guion catalogados para esta selección.${peor.length?' Lo menos comprobado: '+peor.slice(0,3).map(q=>C.fam[q[0]].toLowerCase()).join(', ')+'.':''}</summary><div style="margin-top:6px">${L.map(q=>`${q[0]}: ${pc(q[1],q[2])} %`).join(' · ')}</div>${peor.length?'<div style="margin-top:6px">'+peor.map(q=>`<b>${C.fam[q[0]]}</b>: ${[...new Set(q[1])].join(', ')}`).join('<br>')+'</div>':''}<div class="note" style="margin-top:6px">Se mide si un componente se ejecutó en simulaciones de referencia. Este porcentaje no mide aciertos ni valida las interacciones del equipo.</div></details>`; }
 function suerteHtml(o){ const S=o.suerte; if(!S||!S.plan.length||(o.mode!=='moc'&&o.mode!=='aa')) return ''; return `<div class="note">Con otra suerte (a quién ataca el enemigo, golpes al azar), la misma rotación da: <b>${S.plan.map(cicTxt).join(' · ')}</b>.${S.base.length?` Jugando solo con la estrategia general: ${S.base.map(cicTxt).join(' · ')}.`:''}</div>`; }
 function guiaHtml(r,o){ const G=r.guide||[]; if(!G.length) return ''; let w=0,c=-1; const col={Básico:'#8fa3b8',Habilidad:'#5aa9e6',Definitiva:'#c58bff',Exultación:'#ffb347'}; const rows=G.slice(0,140).map((g,i)=>{ let h=''; if(g.wave!==w){ w=g.wave; h+=`<tr><td colspan="6" style="padding-top:12px"><b>Oleada ${w}</b></td></tr>`; } const nc=g.c!==c; c=g.c; const cu=g.ty==='Definitiva'&&g.en?`<br><span class="note">lánzala ${g.foe?'durante el turno enemigo de':'en el turno de'} ${g.en}${g.foe?', antes de que termine':''}</span>`:''; return h+`<tr${g.pl?' style="background:rgba(255,214,102,.10)"':''}><td class="mono">${i+1}</td><td class="mono">${nc?'<b>C'+g.c+'</b> ':''}${Math.round(g.av)}</td><td>${g.who}${g.ex?' <span class="note">(turno extra)</span>':''}</td><td><b style="color:${col[g.ty]||'inherit'}">${g.ty}</b>${g.pl?' ★':''}${cu}</td><td>${g.tgs.join(' → ')||'—'}</td><td class="mono" style="text-align:right">${g.v+g.auto>0?fmt(g.v+g.auto):'—'}</td></tr>`; }).join('');
   return `<details class="card grp"><summary><h2 style="display:inline">Detalle de cada jugada</h2> <span class="note">con valor de acción y daño</span></summary><p class="note">Todo lo que decides tú, en orden. ★ y fondo amarillo = jugada clave que se aparta de la estrategia general (cambiarla empeora el resultado). VA = valor de acción acumulado; C0 son los primeros ${o.mode==='aa'?300:150} VA (0 ciclos usados). El daño incluye lo que esa jugada desencadena (seguimientos, mnemoduende, armadura rota) hasta la siguiente.</p><div style="overflow-x:auto"><table><tr><th>#</th><th>VA</th><th>Personaje</th><th>Qué usar</th><th>Objetivo</th><th>Daño</th></tr>${rows}</table></div></details>`; }
 /** Cuántas veces salió cada resultado: «1 ciclo en 9 de 10 · 2 ciclos en 1 de 10». */
-function repartoTxt(L){ const m=new Map(); L.forEach(x=>{ const k=cicTxt(x); m.set(k,(m.get(k)||0)+1); }); return [...m].sort((a,b)=>(parseInt(a[0])||99*(!/^0/.test(a[0])))-(parseInt(b[0])||99*(!/^0/.test(b[0])))).map(([k,n])=>`${k}: ${n} de ${L.length}`).join(' · '); }
-const VAR_ES={rapida:['La más rápida','Mejor marca encontrada. Depende de que el enemigo y los golpes al azar salgan como en la simulación.'],segura:['La más segura','La que mejor sale en promedio cuando cambia la suerte. Es la que conviene copiar.']};
-const mediaVar=v=>v.suerte.reduce((a,x)=>a+(x.cleared?x.cyc0*1000+x.av:1e6*(2-(x.pctHp||0))),0)/Math.max(1,v.suerte.length);
+function repartoTxt(L){
+  if(LAST?.o?.mode==='pf') return 'Mediana de bajas · '+readable(HSRM.validation.summary(L).kills);
+  const m=new Map(); L.forEach(x=>{ const k=x.wiped?'equipo derrotado':x.cleared?cicTxt(x):'sin completar'; m.set(k,(m.get(k)||0)+1); }); return [...m].sort((a,b)=>(parseInt(a[0])||99*(!/^0/.test(a[0])))-(parseInt(b[0])||99*(!/^0/.test(b[0])))).map(([k,n])=>`${k}: ${n} de ${L.length}`).join(' · '); }
+const VAR_ES={
+  rapida:['Plan inicial','Mejor resultado en la semilla de búsqueda.'],
+  segura:['Plan multisemilla','Rotación afinada bajo varias condiciones de azar.'],
+  general1:['Alternativa 1','Segunda rotación de la búsqueda inicial.'],
+  general2:['Alternativa 2','Tercera rotación de la búsqueda inicial.']
+};
+
 /** Secuencia para jugar: turno a turno, quién, qué botón y a quién. */
 function secuenciaHtml(r,o){ const S=r.secuencia; if(!S||!S.turnos.length) return ''; const col={Básico:'#8fa3b8',Habilidad:'#5aa9e6',Definitiva:'#c58bff',Exultación:'#ffb347'}; const ico=n=>{ const c=D.chars.find(q=>q.name===n); return c?avatar(c.name,c.element,26,c.icon):''; };
   const tg=q=>`<b>${q.n}</b>${q.lado?` <span class="note">(${q.lado})</span>`:''}${q.x>1?` ×${q.x}`:''}`; const jug=(a,dueno,corta)=>a.auto?`<div class="sq-a"><span class="note">🎭 ${a.auto} (automático)</span></div>`:`<div class="sq-a">${dueno?'':`<span class="sq-o">${corta?'':'⚡ '}${ico(a.who)}<b>${a.who}</b></span>`}<span class="sq-b" style="background:${col[a.ty]}">${a.ty}${a.pot?(a.ty==='Básico'?' potenciado':' potenciada'):''}</span>${a.tgs.length?`<span>→ ${a.tgs.map(tg).join(', luego ')}</span>`:''}${a.pl?'<span title="Jugada clave">★</span>':''}</div>`;
   let ol=0,c=-1,i=0; const F=S.turnos.slice(0,160).map(t=>{ let h=''; if(t.ol!==ol){ ol=t.ol; c=-1; h+=`<div class="sq-ol">Oleada ${ol}</div>`; } if(t.c!==c){ c=t.c; h+=`<div class="sq-c">${c} ciclo${c===1?'':'s'} usado${c===1?'':'s'}</div>`; } if(t.foe&&!t.acts.length) return h+`<div class="sq-e">Actúa el enemigo: ${t.quien.join(', ')}</div>`;
     const quien=t.libre?`<span class="note">${t.libre}</span>`:t.foe?`<span class="note">Mientras actúa el enemigo <b>${t.quien[0]}</b></span>`:t.auto?`<span class="note">Cuando actúa ${t.quien[0]} (sin decisión tuya)</span>`:`${ico(t.quien[0])}<b>${t.quien[0]}</b>${t.extra?' <span class="note">turno extra</span>':''}`;
     return h+`<div class="sq-t${t.foe||t.auto?' sq-foe':''}" role="button" tabindex="0"><span class="sq-n">${++i}</span><div class="sq-m"><div class="sq-q">${quien}</div>${t.acts.map((a,k)=>{ const suyo=!t.libre&&!t.foe&&a.who===t.quien[0], ant=t.acts[k-1]; return jug(a,suyo&&!(ant&&ant.who&&ant.who!==a.who),suyo); }).join('')}</div><div class="sq-s">${t.ph!==null?`<span title="Puntos de habilidad al terminar">PH ${t.ph}</span>`:''}${t.jefe?`<span title="Vida del enemigo principal al terminar: ${t.jefe[0]}">${t.jefe[1]} % VIT</span>`:''}</div></div>`; }).join('');
-  const V=o.variantes||[]; const chips=V.length>1?`<div class="row" style="gap:8px;margin:8px 0">${V.map(v=>`<button class="btn sec sq-v${o.sel&&o.sel.id===v.id?' on':''}" data-var="${v.id}"><b>${VAR_ES[v.id][0]}</b><br><span class="note">${repartoTxt(v.suerte)}</span></button>`).join('')}</div><p class="note">${VAR_ES[(o.sel||V[0]).id][1]} Los resultados de cada botón son 10 partidas con otra suerte.</p>`:'';
+  const V=o.variantes||[]; const chips=V.length>1?`<div class="row" style="gap:8px;margin:8px 0">${V.map(v=>`<button class="btn sec sq-v${o.sel&&o.sel.id===v.id?' on':''}" data-var="${v.id}"><b>${VAR_ES[v.id][0]}</b><br><span class="note">${repartoTxt(v.suerte)}</span></button>`).join('')}</div><p class="note">${VAR_ES[(o.sel||V[0]).id][1]} Cada botón resume ${V[0].suerte.length} ensayos reservados.</p>`:'';
   return `<div class="card" id="sq"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Secuencia para jugar</h2><button class="btn sec" id="sqC">Copiar como texto</button></div>${chips}
    <p class="note">Toca cada paso para marcarlo. ⚡ = lanza esa Definitiva en ese momento, aunque no sea su turno. ×3 = tres golpes que apuntas tú. PH y VIT son los que deberías ver al terminar el paso: si no coinciden, tu partida se desvió.</p>
    ${S.tecnicas.length?`<div class="sq-e">Antes de entrar, usa la técnica de: <b>${S.tecnicas.join(', ')}</b></div>`:''}${F}
@@ -565,7 +598,76 @@ function secuenciaOn(){ const b=$('#sqC'); if(!b) return; b.onclick=async()=>{ c
   document.querySelectorAll('#sq .sq-t').forEach(e=>{ e.onclick=()=>e.classList.toggle('ok'); e.onkeydown=k=>{ if(k.key==='Enter'||k.key===' '){ k.preventDefault(); e.onclick(); } }; });
   document.querySelectorAll('#sq [data-var]').forEach(q=>q.onclick=()=>{ const v=LAST.o.variantes.find(z=>z.id===q.dataset.var); elegirVariante(v); renderResults(LAST.setup,LAST.o,LAST.det,LAST.sample,LAST.ms); }); }
 /** Repite la variante elegida con detalle: todo lo que se ve (y el Excel) sale de ella. */
-function elegirVariante(v){ const sample={}; const det=HSR.simulate(LAST.setup,v.policy,{log:true,seed:v.seed,sample}); LAST.o.sel=v; LAST.det=det; LAST.sample=sample; }
+function elegirVariante(v,seed=v.seed){ const sample={}; const det=HSR.simulate(LAST.setup,v.policy,{log:true,seed,sample}); LAST.replaySeed=seed; LAST.o.sel=v; LAST.det=det; LAST.sample=sample; }
+// Solo vive en la pestaña. La referencia no guarda el UID ni se escribe en la base.
+let reference=null;
+const asText=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const readable=n=>n==null?'—':n.toLocaleString('es-CL',{maximumFractionDigits:1});
+function snapshotOf(setup,o){
+  const v=o.sel, p=v.policy;
+  const names=setup.team.map((t,i)=>{
+    const slot=LAST.slots[i], lc=t.lc&&HSR.DB.lcs[t.lc];
+    const name=slot.buildId&&DBX.rows('builds','build_id=?',[slot.buildId])[0]?.nombre;
+    return HSR.DB.chars[t.id].name+' E'+t.eid+(t.ex?' EX':'')+(lc?' · '+(lc.nameEs||lc.name)+' S'+t.lcS:'')+(name?' ('+name+')':'');
+  }).join(' / ');
+  const key=JSON.stringify([setup.scenario,setup.maxCycles,setup.hp,p.critMode,p.startEnergy,p.techniques,setup.packVer,setup.dataVer,v.suerte.map(x=>x.seed)]);
+  return {key,names,rows:v.suerte,summary:v.summary,plan:VAR_ES[v.id][0]};
+}
+function comparisonHtml(setup,o){
+  const now=snapshotOf(setup,o), a=reference, s=now.summary;
+  const pf=o.mode==='pf', selected=o.sel, qa=s.flags||!setup.hp||selected.policy.critMode!=='random'||setup.dataVer!==setup.packVer;
+  const win=x=>x.k+'/'+x.n+' · '+pct(x.k/x.n,0);
+  const col=(label,value)=>`<div class="kpi"><div class="v">${value}</div><div class="l">${label}</div></div>`;
+  const stat=x=>pf?readable(x.kills):readable(x.cycles);
+  const result=pf?'Bajas enemigas · mediana':'Ciclos al ganar · mediana';
+  let diff='';
+  if(a&&a.key!==now.key) diff='<p class="warnbox">La referencia usa otra sala, versión, cantidad de ensayos o condiciones. Iguala los ajustes para comparar.</p>';
+  if(a&&a.key===now.key){
+    let better=0,worse=0;
+    now.rows.forEach((x,i)=>{
+      const y=a.rows[i];
+      if(pf){ better+=+(x.kills>y.kills); worse+=+(x.kills<y.kills); }
+      else { better+=+(x.cleared&&!y.cleared); worse+=+(!x.cleared&&y.cleared); }
+    });
+    diff=`<h3>Comparación con las mismas ${s.n} semillas</h3>
+    <div class="tw"><table><tr><th>Equipo y plan</th><th>Victorias</th><th>${result}</th><th>VA al ganar · mediana</th><th>VIT retirada · mediana</th><th>Con aviso</th></tr>
+    ${[a,now].map((t,i)=>`<tr><td><b>${i?'B · Actual':'A · Referencia'}</b> · ${t.plan}<br>${asText(t.names)}</td><td>${win(t.summary)}</td><td>${stat(t.summary)}</td><td>${readable(t.summary.av)}</td><td>${pct(t.summary.progress)}</td><td>${t.summary.flags}</td></tr>`).join('')}</table></div>
+    <p>${pf?`Más bajas con B en ${better} ensayos y con A en ${worse}.`:`Solo B ganó en ${better} ensayos y solo A en ${worse}.`} Empates en ese criterio · ${s.n-better-worse}.</p>
+    <p class="note">Cada plan puede consumir el azar en otro orden. Las medianas de victorias pueden incluir partidas distintas.</p>`;
+  }
+  const auto=LAST.slots.filter(t=>!t.buildId).map(t=>HSR.DB.chars[t.id].name);
+  const assumed=setup.team.filter(t=>Object.keys(t.lv||{}).length<4).map(t=>HSR.DB.chars[t.id].name);
+  return `<div class="card" id="validation"><h2>Prueba de estrategia · ${VAR_ES[selected.id][0]}</h2>
+    <div class="note">${asText(now.names)} · ${o.recommended===selected.id?'Plan elegido antes de la validación':'Plan alternativo seleccionado manualmente'}</div>
+    <div class="kpis">${col(pf?'Sala completada':'Victorias',win(s))}${col(result,stat(s))}${s.k===0?col('VIT retirada · mediana',pct(s.progress)):''}${col('VA al ganar · mediana',readable(s.av))}${col('Equipo derrotado',s.wipes+'/'+s.n)}${setup.hp?col('Victorias sin bajas',s.intact+'/'+s.n):''}</div>
+    <p class="note">Intervalo de Wilson del 95 % para victorias simuladas · ${s.interval.map(x=>pct(x,1)).join(' a ')}. Mide la incertidumbre por muestreo dentro del modelo. La precisión frente al juego requiere evidencia independiente.</p>
+    <div class="${qa?'warnbox':'okbox'}"><b>${s.flags} de ${s.n} ensayos con avisos del motor</b>${s.severe?' · '+s.severe+' con anomalías graves. Evita decidir una inversión con este resultado.':''}
+    ${s.issues.length?`<details><summary>Ver mecánicas y frecuencia</summary>${s.issues.map(([k,n])=>`<div>${n}/${s.n} · ${asText(k.startsWith('Instrucción pendiente · ')?pendTxt([k.split(' · ')[1]]):k)}</div>`).join('')}</details>`:''}
+    ${setup.hp?'':'<div>Aliados inmortales. La supervivencia queda fuera de esta prueba.</div>'}
+    ${selected.policy.critMode==='random'?'':'<div>Daño crítico promediado. Puede cambiar el turno en que cae un enemigo.</div>'}
+    ${setup.dataVer!==setup.packVer?'<div>La versión de la plantilla difiere del paquete de guiones. Verifica los datos antes de comparar.</div>':''}
+    </div>
+    <div class="note">Motor 5.9 · Guiones ${asText(setup.packVer)} · Plantilla ${asText(setup.dataVer)} · Niveles base del personaje y cono a 80. ${auto.length?'Sin build guardada · '+asText(auto.join(', '))+'. ':''}${assumed.length?'Algún rastro al máximo por defecto · '+asText(assumed.join(', '))+'.':''}</div>
+    <div class="row" style="margin-top:10px"><label class="grow">Partida para ver en detalle y exportar
+      <select id="trialSeed"><option value="${selected.seed}">Ejemplo de búsqueda · ${selected.seed}</option>
+      ${selected.suerte.map((x,i)=>`<option value="${x.seed}" ${x.seed===LAST.replaySeed?'selected':''}>Ensayo ${i+1} · ${pf?x.kills+' bajas':cicTxt(x)} · VA ${Math.round(x.av)}${x.level==='alta'?'':' · aviso'}</option>`).join('')}</select></label></div>
+    ${diff}
+    <div class="row" style="margin-top:10px"><button class="btn sec" id="pinPlan">${a?'Reemplazar referencia A':'Fijar como referencia A'}</button>${a?'<button class="btn sec" id="unpinPlan">Quitar referencia</button>':'<span class="note">Luego cambia la build o equipo y simula de nuevo en esta pestaña.</span>'}</div></div>`;
+}
+function bindComparison(){
+  const refresh=()=>{
+    const {setup,o}=LAST;
+    $('#validation').outerHTML=comparisonHtml(setup,o);
+    bindComparison();
+  };
+  $('#trialSeed').onchange=event=>{
+    elegirVariante(LAST.o.sel,+event.target.value);
+    renderResults(LAST.setup,LAST.o,LAST.det,LAST.sample,LAST.ms);
+  };
+  $('#pinPlan').onclick=()=>{ reference=snapshotOf(LAST.setup,LAST.o); refresh(); };
+  if($('#unpinPlan')) $('#unpinPlan').onclick=()=>{ reference=null; refresh(); };
+}
+
 function renderResults(setup,o,r,sample,ms){
   const mode=o.mode; const [hv,hl]=headline(mode,r,setup); const total=r.totalDmg; const maxT=Math.max(...r.team.map(t=>t.total))||1;
   const bars=r.team.map(t=>`<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><b>${t.name}${t.memo?' + '+t.memo:''}</b><span class="mono">${fmt(t.total)} · ${pct(t.total/Math.max(1,total))} · ${t.actions} acciones · VEL ${t.spd.toFixed(1)}</span></div>
@@ -576,9 +678,10 @@ function renderResults(setup,o,r,sample,ms){
   const top=o.ranked.slice(0,8).map((x,i)=>{ const h=headline(mode,x.r,setup); return `<tr><td>${i+1}</td><td><b>${h[0]}</b> <span class="note">${h[1]}</span><br><span class="note">${fmt(x.r.totalDmg)} DMG</span></td><td class="note">${polText(x.policy,x.r.team)}</td></tr>`; }).join('');
   const s=sample.data, e=sample.edata;
   $('#t-res').innerHTML=`
-  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Mejor estrategia · ${setup.scenario.name}</h2><button class="btn" id="xlsSim">📊 Descargar Excel de la simulación</button></div>
-   <div class="kpis"><div class="kpi"><div class="v">${hv}</div><div class="l">${hl}</div></div><div class="kpi"><div class="v">${fmt(total)}</div><div class="l">daño total</div></div><div class="kpi"><div class="v">${fmt(total/Math.max(1,r.cyclesUsed))}</div><div class="l">daño por ciclo</div></div><div class="kpi"><div class="v">${r.breaks}</div><div class="l">rupturas</div></div><div class="kpi"><div class="v">${o.tested}</div><div class="l">variantes probadas (${(ms/1000).toFixed(1)} s)</div></div></div>
-   <h3>Rotación recomendada</h3><div>${polText((o.sel||o.ranked[0]).policy,r.team)}</div>${o.sel?`<div class="note">Con otra suerte, esta misma forma de jugar da: <b>${repartoTxt(o.sel.suerte)}</b>.</div>`:suerteHtml(o)}
+  ${comparisonHtml(setup,o)}
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Partida de ejemplo · ${setup.scenario.name} · semilla ${LAST.replaySeed||o.sel.seed}</h2><button class="btn" id="xlsSim">📊 Descargar Excel de la simulación</button></div>
+   <div class="kpis"><div class="kpi"><div class="v">${hv}</div><div class="l">${hl}</div></div><div class="kpi"><div class="v">${fmt(total)}</div><div class="l">daño total</div></div><div class="kpi"><div class="v">${fmt(total/Math.max(1,r.cyclesUsed))}</div><div class="l">daño por ciclo</div></div><div class="kpi"><div class="v">${r.breaks}</div><div class="l">rupturas</div></div><div class="kpi"><div class="v">${o.tested}</div><div class="l">simulaciones (${(ms/1000).toFixed(1)} s)</div></div></div>
+   <h3>Rotación de esta partida</h3><div>${polText((o.sel||o.ranked[0]).policy,r.team)}</div>${o.sel?`<div class="note">Con otra suerte, esta misma forma de jugar da: <b>${repartoTxt(o.sel.suerte)}</b>.</div>`:suerteHtml(o)}
    <div class="note">Calculado con los guiones de combate oficiales del juego. Para comparar un golpe concreto con tu partida, usa la pestaña <b>Verificar daño</b>.</div>${r.stageDmg?`<div class="note">${fmt(r.stageDmg)} del daño total viene del efecto de sala.</div>`:''}${r.mecDmg?`<div class="note">${fmt(r.mecDmg)} viene de mecánicas del enemigo (Armadura de guerra rota, lanzas o piezas destruidas). No se suma a ningún personaje.</div>`:''}
    ${fiabHtml(r)}${cobHtml(setup)}
    ${refsHtml(setup,r)}
@@ -591,7 +694,7 @@ function renderResults(setup,o,r,sample,ms){
   ${s?`<div class="card"><h2>Desglose de un golpe (${s.who} · ${s.type} → ${s.target})</h2><div class="formula">DMG = Base × Bono DMG × CRIT × DEF × RES × Vulnerabilidad × Mitigación
 Base        = ${s.mult.toFixed(3)} × ${fmt(s.scaleVal)} = ${fmt(s.base)}
 Bono DMG    = ${s.dmgB.toFixed(3)}
-CRIT        = 1 + ${pct(s.cr)} × ${pct(s.cd)} = ${s.critM.toFixed(3)}
+CRIT        = ${s.critM.toFixed(3)} (prob. ${pct(s.cr)} · daño CRIT ${pct(s.cd)})
 DEF         = ${s.dM.toFixed(4)}    RES (${ES_EL[s.el]}) = ${s.rM.toFixed(3)}
 Vulnerab.   = ${s.vM.toFixed(3)}    Mitigación = ${s.mM.toFixed(3)}
 Resultado   = ${fmt(s.dmg)}</div></div>`:''}
@@ -599,10 +702,11 @@ Resultado   = ${fmt(s.dmg)}</div></div>`:''}
 Mult = ${e.mult.toFixed(3)} · Chistes considerados = ${Math.round(e.P)} → Mult. Chiste = 1 + 5P/(P+240) = ${e.pm.toFixed(3)}
 Exultación = ${pct(e.elat)} · CRIT = ${e.critM.toFixed(3)} · Jolgorio = ${pct(e.merry)}
 Resultado = ${fmt(e.dmg)}</div></div>`:''}
-  <div class="card"><h2>Ranking de estrategias</h2><div class="tw"><table><tr><th>#</th><th>Resultado</th><th>Rotación</th></tr>${top}</table></div></div>
+  <div class="card"><h2>Búsqueda inicial · una semilla</h2><div class="tw"><table><tr><th>#</th><th>Resultado</th><th>Rotación</th></tr>${top}</table></div></div>
   <div class="card"><h2>Repetición animada</h2><p class="note">La partida simulada acción por acción: quién actúa, a quién golpea y cuánto daño hace, rupturas, derrotas, energía (anillo dorado), PH y el orden de acción a la izquierda. Usa la barra para saltar a cualquier momento.</p><div id="replay"></div></div>
   <div class="card" id="match"></div>
   <div class="card"><details><summary>Registro compacto (texto)</summary><div class="log">${r.log.map(l=>`<div>[C${l.c} · ${l.t}] ${l.s}</div>`).join('')}</div></details></div>`;
+  bindComparison();
   MATCH={actions:r.actions,filter:'all',shown:60,team:r.team.map(t=>t.name)}; renderMatch();
   if(window.RP) RP.destroy&&RP.destroy(); window.RP=REPLAY.create($('#replay'),{actions:r.actions,team:setup.team.map(c=>{ const ch=HSR.DB.chars[c.id]; return {name:ch.name,element:ch.element,icon:ch.icon}; })});
   secuenciaOn();

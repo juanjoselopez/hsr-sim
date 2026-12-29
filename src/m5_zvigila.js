@@ -16,5 +16,11 @@ const to=W.turnOf; W.turnOf=function(e){ const t=this.elapsed; const S=this._vig
   for(const q of this.team4) if(q.alive&&(q.cf&&q.cf.strat||{}).ult!=='never'){ const mx=q.prop('MaxSP'); if(!(mx>0&&q.sp>=mx-1e-6)||q.flag('DisableAction')||q.flag('STAT_CTRL')||q.offBar&&q.offBar.size||q.dis.some(d=>d.de&&d.de.team==='TeamLight')) S.u.delete(q); else { if(!S.u.has(q)) S.u.set(q,t); sos(this,'definitiva llena sin usar: '+q.name,t-S.u.get(q)); } }
   return to.call(this,e); };
 /** Resumen: qué instrucciones quedaron sin ejecutar y qué situaciones imposibles se vieron. */
-M.fiabilidad=function(w){ const s={}; for(const k in w.sos||{}) if(w.sos[k]>=M.LIMITES[k.split(':')[0]]) s[k]=w.sos[k]; const pen=Object.keys(w.unk||{}); const ele=[...(w.sinEleg||[])]; return {nivel:Object.keys(s).length?'baja':pen.length||ele.length?'media':'alta',raro:s,pend:pen,manual:ele}; };
+M.fiabilidad=function(w){ const s={}; for(const k in w.sos||{}) if(w.sos[k]>=M.LIMITES[k.split(':')[0]]) s[k]=w.sos[k]; const pen=Object.keys(w.unk||{}), ele=[...(w.sinEleg||[])];
+  const avisos=Object.keys(w.warn||{}).filter(k=>!/^plantilla sin definir: (Camera|PositionConfigByFormationIndex|VS_PFM_Camera)/.test(k));
+  const estimadas=[...(w.estimadas||[])];
+  const limite=avisos.some(k=>/límite de pasos|profundidad|límite de turnos/.test(k));
+  const nivel=Object.keys(s).length||limite?'baja':pen.length||ele.length||avisos.length||estimadas.length?'media':'alta';
+  return {nivel,raro:s,pend:pen,manual:ele,avisos,estimadas};
+};
 })(typeof window!=='undefined'?window:globalThis);

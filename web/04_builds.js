@@ -86,8 +86,21 @@ function defaultSets(c,tpl,SETS){
   const cp=CHAR_PREF[c.name]||{}; const pref=SET_PREF[tpl]||{}; let r=byName(L,cp.r?[cp.r]:pref.r); if(!r||(c.path==='Elation'||c.path==='Remembrance')){ const b=best(L); if(b&&b[0]>0) r=b[1]; }
   let p=byName(P,cp.p?[cp.p]:pref.p); if(cp.r||cp.p) return {setA:r?r.id:null,planar:p?p.id:null}; if(c.path==='Elation'||c.path==='Remembrance'){ const b=best(P); if(b&&b[0]>=4) p=b[1]; }
   return {setA:r?r.id:null,planar:p?p.id:null}; }
+// Columnas opcionales. Las plantillas anteriores conservan el nivel máximo.
+const LEVELS=[['basic','nivel_basico','Básico',6],['skill','nivel_habilidad','Habilidad',10],
+  ['ult','nivel_definitiva','Definitiva',10],['talent','nivel_talento','Talento',10]];
+function levelsOf(row){
+  const lv={};
+  for(const [key,col,label,max] of LEVELS){
+    const v=row[col];
+    if(v==null||v==='') continue;
+    if(!Number.isInteger(+v)||+v<1||+v>max) throw new Error('Nivel base de '+label+' fuera de rango (1–'+max+')');
+    lv[key]=+v;
+  }
+  return lv;
+}
 function slotFromTemplate(c,tpl,LCS,SETS){ const ds=defaultSets(c,tpl,SETS); const t=TEMPLATES[tpl]||TEMPLATES.crit; const subs={}; for(const k in t.subs) subs[k]=+(SUB_ROLL[k]*t.subs[k]).toFixed(4);
-  return {id:c.id,eid:0,enhanced:false,lc:defaultLC(c,LCS||[]),lcS:1,relicMode:'4',setA:ds.setA,setB:null,planar:ds.planar,main:Object.assign({},t.main),subs,extraElation:0,buildId:null}; }
+  return {id:c.id,lv:{},eid:0,enhanced:false,lc:defaultLC(c,LCS||[]),lcS:1,relicMode:'4',setA:ds.setA,setB:null,planar:ds.planar,main:Object.assign({},t.main),subs,extraElation:0,buildId:null}; }
 function relicsFromSlot(s,elem){ const out={}; const add=(k,v)=>{ if(!v) return; if(k==='dmg_elem') k='dmg_'+elem; out[k]=(out[k]||0)+v; };
   add('hpFlat',MAIN.head.hpFlat); add('atkFlat',MAIN.hands.atkFlat);
   for(const slot of ['body','feet','sphere','rope']){ const k=s.main&&s.main[slot]; if(k&&MAIN[slot][k]!==undefined) add(k,MAIN[slot][k]); }
@@ -96,12 +109,13 @@ function relicsFromSlot(s,elem){ const out={}; const add=(k,v)=>{ if(!v) return;
   for(const k in (s.adj||{})) add(k,s.adj[k]);
   return out; }
 function cfgFromSlot(s,c){ const relic4=s.relicMode==='4'?s.setA:null; const relic2=s.relicMode==='2+2'?[s.setA,s.setB].filter(Boolean):[];
-  return {id:s.id,eid:s.eid||0,ex:!!s.ex,enhanced:!!s.enhanced,lc:s.lc,lcS:s.lcS||1,relic4,relic2,planar:s.planar,relics:relicsFromSlot(s,c.element),carry:!!s.carry}; }
+  return {id:s.id,lv:{...s.lv},eid:s.eid||0,ex:!!s.ex,enhanced:!!s.enhanced,lc:s.lc,lcS:s.lcS||1,relic4,relic2,planar:s.planar,relics:relicsFromSlot(s,c.element),carry:!!s.carry}; }
 function slotFromBuild(b){ const subs={}; SUBKEYS.forEach(([k,col])=>{ if(b[col]!=null&&b[col]!=='') subs[k]=+b[col]; });
-  return {id:String(b.personaje_id),eid:+b.eidolon||0,ex:!!+b.ex,enhanced:!!+b.mejorado,lc:b.cono_id?String(b.cono_id):null,lcS:+b.superposicion||1,relicMode:b.modo_reliquias==='2+2'?'2+2':'4',
+  return {id:String(b.personaje_id),lv:levelsOf(b),eid:+b.eidolon||0,ex:!!+b.ex,enhanced:!!+b.mejorado,lc:b.cono_id?String(b.cono_id):null,lcS:+b.superposicion||1,relicMode:b.modo_reliquias==='2+2'?'2+2':'4',
     setA:b.set_a?String(b.set_a):null,setB:b.set_b?String(b.set_b):null,planar:b.planar?String(b.planar):null,main:{body:b.cuerpo||'cd',feet:b.pies||'spdFlat',sphere:b.esfera||'dmg_elem',rope:b.cuerda||'atkPct'},subs,extraElation:+b.extra_exultacion||0,buildId:b.build_id}; }
 function buildFromSlot(s,id,name,charName,mine){ const b={build_id:id,nombre:name,personaje_id:s.id,personaje:charName,mi_build:mine?1:0,eidolon:s.eid||0,ex:s.ex?1:0,mejorado:s.enhanced?1:0,cono_id:s.lc||null,superposicion:s.lcS||1,modo_reliquias:s.relicMode||'4',set_a:s.setA||null,set_b:s.relicMode==='2+2'?(s.setB||null):null,planar:s.planar||null,
     cuerpo:s.main.body,pies:s.main.feet,esfera:s.main.sphere,cuerda:s.main.rope,extra_exultacion:s.extraElation||0};
+  for(const [key,col] of LEVELS) b[col]=s.lv?.[key]??null;
   SUBKEYS.forEach(([k,col])=>{ b[col]=s.subs&&s.subs[k]?+s.subs[k]:null; }); return b; }
 
 // ---------- Importar desde Enka.Network (JSON de https://enka.network/api/profile/<usuario>/hoyos/<id>/builds/ o de /api/hsr/uid/<UID>)
@@ -119,11 +133,23 @@ function buildFromEnkaAvatar(a,opts){ opts=opts||{}; const warn=[]; const id=Str
     if(slot){ const k=ENKA_MAIN[m.type]; if(k&&MAIN_OPTS[slot].includes(k)) main[slot]=k; else warn.push(`Principal no reconocida en ${slot}: ${m.type}`); }
     for(const x of ss){ const k=ENKA_SUB[x.type]; if(k) subs[k]=(subs[k]||0)+x.value; else warn.push(`Secundaria no reconocida: ${x.type}`); } }
   const rs=Object.entries(relicSets).sort((x,y)=>y[1]-x[1]); const ps=Object.entries(planarSets).sort((x,y)=>y[1]-x[1]);
-  const mode=rs.length>=2&&rs[0][1]>=2&&rs[1][1]>=2?'2+2':'4'; if(rs[0]&&rs[0][1]<4&&mode==='4') warn.push(`Solo ${rs[0][1]} piezas del set ${rs[0][0]}: se trató como 4 piezas`);
+  // Con tres piezas solo se activa el bono de dos. Una pieza suelta no da bono.
+  const sets=rs.filter(([,n])=>n>=2), mode=sets[0]?.[1]===4?'4':'2+2';
+  if((a.relicList||[]).length!==6) warn.push('Equipo incompleto. Se suponen las principales de las piezas ausentes.');
+  if(a.level&&a.level!==80||a.equipment?.level&&a.equipment.level!==80) warn.push('Las estadísticas base se calculan a nivel 80.');
   const eq=a.equipment||{}; const row={build_id:opts.buildId||`enka-${id}-${opts.tag||Date.now().toString(36)}`,nombre:opts.name||`${opts.charName||id} · Enka`,personaje_id:id,personaje:opts.charName||'',mi_build:opts.mine?1:0,
     eidolon:a.rank||0,ex:(a.exRankList&&a.exRankList.length)?1:0,mejorado:a.enhancedId||a._enhanced?1:0,cono_id:eq.tid?String(eq.tid):null,superposicion:eq.rank||1,modo_reliquias:mode,
-    set_a:rs[0]?rs[0][0]:null,set_b:mode==='2+2'?rs[1][0]:null,planar:ps[0]?ps[0][0]:null,cuerpo:main.body,pies:main.feet,esfera:main.sphere,cuerda:main.rope,extra_exultacion:0,
+    set_a:sets[0]?.[0]||null,set_b:sets[1]?.[0]||null,planar:ps[0]?.[1]>=2?ps[0][0]:null,cuerpo:main.body,pies:main.feet,esfera:main.sphere,cuerda:main.rope,extra_exultacion:0,
     notas:`Importada de Enka.Network${opts.source?' ('+opts.source+')':''}. Nivel ${a.level||80}, rastros ${(a.skillTreeList||[]).filter(t=>t.pointId%1000<=7).map(t=>t.level).join('/')}.`};
+  // El orden en skillTreeList no es significativo. Se identifica el punto
+  // del personaje por su ID, también para el árbol mejorado.
+  for(const t of a.skillTreeList||[]){
+    const i=Number(t.pointId)%1000-1;
+    if(!LEVELS[i]) continue;
+    const [,col,label,max]=LEVELS[i], value=Number(t.level);
+    if(Number.isInteger(value)&&value>=1&&value<=max) row[col]=value;
+    else warn.push('Nivel base no reconocido para '+label+'. Se supone '+max+'.');
+  }
   SUBKEYS.forEach(([k,col])=>{ row[col]=subs[k]?+subs[k].toFixed(5):null; });
   return {row,warn}; }
 function buildsFromEnka(json,charName){ // acepta la respuesta de builds (por personaje) o la de UID (detailInfo.avatarDetailList)
@@ -131,7 +157,7 @@ function buildsFromEnka(json,charName){ // acepta la respuesta de builds (por pe
   for(const [aid,list] of Object.entries(json||{})) for(const b of (Array.isArray(list)?list:[])) if(b.avatar_data) out.push(Object.assign(buildFromEnkaAvatar(b.avatar_data,{charName:charName&&charName(String(aid)),buildId:'enka-'+b.id,name:`${(charName&&charName(String(aid)))||aid} · Enka${b.name?' · '+b.name:''}${b.live?' (actual)':''}`,source:`${b.owner||''} #${b.id}`,mine:false}),{label:b.live?'actual':(b.name||'guardada'),enkaId:b.id})); 
   return out; }
 
-const API={buildFromEnkaAvatar,buildsFromEnka,defaultSets,relicStats,TEMPLATES,defaultTemplate,defaultLC,listScenarios,scenarioFrom,MAIN,SUB_ROLL,SUBKEYS,MAIN_OPTS,MAIN_LABEL,slotFromTemplate,relicsFromSlot,cfgFromSlot,slotFromBuild,buildFromSlot};
+const API={LEVELS,levelsOf,buildFromEnkaAvatar,buildsFromEnka,defaultSets,relicStats,TEMPLATES,defaultTemplate,defaultLC,listScenarios,scenarioFrom,MAIN,SUB_ROLL,SUBKEYS,MAIN_OPTS,MAIN_LABEL,slotFromTemplate,relicsFromSlot,cfgFromSlot,slotFromBuild,buildFromSlot};
 if(typeof module!=='undefined') module.exports=API; else G.HSRB=API;
 })(typeof window!=='undefined'?window:globalThis);
 

@@ -28,6 +28,7 @@ function breakdown(cfg){
 }
 
 async function exportSimulation(L,recs){
+  const planName={rapida:'Plan inicial',segura:'Plan multisemilla',general1:'Alternativa 1',general2:'Alternativa 2'};
   const {setup,o,det,sample,slots}=L; const H=G.HSR;
   const wb=new G.ExcelJS.Workbook(); wb.creator='Simulador HSR'; wb.created=new Date();
   const team=det.team; const names=team.map(t=>t.name);
@@ -159,7 +160,7 @@ async function exportSimulation(L,recs){
   const rs=sheets.res; title(rs,'Simulación de combate · Honkai: Star Rail',`${setup.scenario.name} · ${new Date().toISOString().slice(0,10)}`);
   [26,22,16,16,16,16,14].forEach((w,i)=>rs.getColumn(i+1).width=w);
   const best=o.sel||o.ranked[0]; const hd=headlineOf(o.mode,det,setup);
-  const k=[['Resultado',hd[0]+' '+hd[1],null],['Daño total',f(`SUM(${TL}!J:J)`,det.totalDmg),'#,##0'],['Daño por ciclo',f(`B5/${det.cyclesUsed}`,det.totalDmg/Math.max(1,det.cyclesUsed)),'#,##0'],['Ciclos jugados (el inicial cuenta como 1)',det.cyclesUsed,'0'],['Rupturas',det.breaks,'0'],['Estrategias probadas',o.tested,'0']];
+  const k=[['Partida de ejemplo',hd[0]+' '+hd[1],null],['Daño total',f(`SUM(${TL}!J:J)`,det.totalDmg),'#,##0'],['Daño por ciclo',f(`B5/${det.cyclesUsed}`,det.totalDmg/Math.max(1,det.cyclesUsed)),'#,##0'],['Ciclos jugados (el inicial cuenta como 1)',det.cyclesUsed,'0'],['Rupturas',det.breaks,'0'],['Estrategias probadas',o.tested,'0']];
   k.forEach(([lab,v,fmt],i)=>{ cell(rs,4+i,1,lab,{font:{bold:true},fill:C.head}); cell(rs,4+i,2,v,{fmt,font:{bold:true,size:12}}); rs.mergeCells(4+i,2,4+i,4); });
   let rr=11; cell(rs,rr,1,'Equipo',{font:{bold:true,size:12,color:{argb:C.title}},border:false}); rr++;
   header(rs,rr,['Personaje','Build','Eidolón','Cono','VEL','Daño','% del total']); rr++; const t0=rr;
@@ -178,11 +179,11 @@ async function exportSimulation(L,recs){
     cell(rs,rr,4,x.r.team.map((t,j)=>`${t.name.split(' ')[0]}: ${POL[x.policy.skill[j]]}${x.policy.ult[j]!=='asap'?' / '+POL[x.policy.ult[j]]:''}`).join(' · ')+` · ${TGT[x.policy.target]}`,{wrap:true}); rs.mergeCells(rr,4,rr,7); rs.getRow(rr).height=30; rr++; });
 
   // ---------- Secuencia para jugar
-  { const q=sheets.sec, S=det.secuencia||{tecnicas:[],turnos:[]}; const V=o.sel?({rapida:'La más rápida',segura:'La más segura'})[o.sel.id]:''; title(q,'Secuencia para jugar',`${setup.scenario.name}${V?' · '+V:''}`); [6,9,9,24,12,64,8,26,9].forEach((w,i)=>q.getColumn(i+1).width=w);
+  { const q=sheets.sec, S=det.secuencia||{tecnicas:[],turnos:[]}; const V=o.sel?planName[o.sel.id]:''; title(q,'Secuencia para jugar',`${setup.scenario.name}${V?' · '+V:''}`); [6,9,9,24,12,64,8,26,9].forEach((w,i)=>q.getColumn(i+1).width=w);
     cell(q,3,1,(S.tecnicas.length?`Antes de entrar, usa la técnica de: ${S.tecnicas.join(', ')}. `:'')+'Una fila por jugada. Las Definitivas fuera de turno llevan ⚡. ×3 = tres golpes que apuntas tú. PH y VIT son lo que deberías ver al terminar.',{wrap:true,border:false,font:{italic:true,color:{argb:C.mut}}}); q.mergeCells(3,1,3,9); q.getRow(3).height=32;
     header(q,5,['Paso','Oleada','Ciclos usados','Turno de','Quién','Qué hacer','PH','VIT del enemigo principal','Hecho']); let R=6,n=0; q.getColumn(5).width=24; const ix=Object.fromEntries(team.map((t,i)=>[t.name,i]));
     for(const t of S.turnos){ if(t.foe&&!t.acts.length){ ['',t.ol,t.c,t.quien.join(', '),'','Actúa el enemigo','','',''].forEach((v,j)=>cell(q,R,j+1,v,{fill:C.enemy,wrap:j===3})); R++; continue; } n++; t.acts.forEach((a,k)=>{ const fin=k===t.acts.length-1, aj=a.who&&(t.libre||t.foe||a.who!==t.quien[0]); [k?'':n,t.ol,t.c,t.libre||(t.foe?'Enemigo: ':'')+t.quien[0]+(t.extra?' (turno extra)':''),a.auto?'':(aj?'⚡ ':'')+a.who,H.jugadaTxt(a)+(a.pl?' ★':''),fin&&t.ph!==null?t.ph:'',fin&&t.jefe?`${t.jefe[0]}: ${t.jefe[1]} %`:'',''].forEach((v,j)=>cell(q,R,j+1,v,{fill:j===4&&ix[a.who]!==undefined?SLOT[ix[a.who]]:t.foe&&j===3?C.enemy:j===8?C.input:undefined,wrap:j===3||j===5||j===7,font:j===5?{bold:true}:undefined})); R++; }); }
-    if(o.variantes&&o.variantes.length){ R++; cell(q,R,4,'Qué tan estable es',{font:{bold:true,size:12,color:{argb:C.title}},border:false}); R++; header(q,R,['','','','Secuencia','','Resultado en 10 partidas con otra suerte']); R++; for(const v of o.variantes){ const m=new Map(); v.suerte.forEach(x=>{ const k=x.cleared?`${x.cyc0} ciclo${x.cyc0===1?'':'s'}`:'no completa'; m.set(k,(m.get(k)||0)+1); }); cell(q,R,4,({rapida:'La más rápida',segura:'La más segura'})[v.id]+(o.sel&&o.sel.id===v.id?' (esta)':'')); cell(q,R,6,[...m].sort((a,b)=>b[1]-a[1]).map(([k,c])=>`${k}: ${c} de 10`).join(' · ')); R++; } } }
+    if(o.variantes&&o.variantes.length){ R++; cell(q,R,4,'Qué tan estable es',{font:{bold:true,size:12,color:{argb:C.title}},border:false}); R++; header(q,R,['','','','Secuencia','','Resultados de validación']); R++; for(const v of o.variantes){ const m=new Map(); v.suerte.forEach(x=>{ const k=o.mode==='pf'?x.kills+' bajas':x.cleared?`${x.cyc0} ciclo${x.cyc0===1?'':'s'}`:'no completa'; m.set(k,(m.get(k)||0)+1); }); cell(q,R,4,planName[v.id]+(o.sel&&o.sel.id===v.id?' (esta)':'')); cell(q,R,6,[...m].sort((a,b)=>b[1]-a[1]).map(([k,c])=>`${k}: ${c} de ${v.suerte.length}`).join(' · ')); R++; } } }
 
   // ---------- Guion de la run
   { const gs=sheets.gui; title(gs,'Guion de la run','Lo que decide el jugador, en orden. ★ = jugada clave que se aparta de la estrategia general.'); [6,8,9,10,24,14,34,44,16].forEach((w,i)=>gs.getColumn(i+1).width=w); header(gs,4,['#','Oleada','Ciclo','VA','Personaje','Qué usar','Objetivo','Cuándo','Daño']); const ix=Object.fromEntries(team.map((t,i)=>[t.name,i]));
@@ -197,6 +198,27 @@ async function exportSimulation(L,recs){
   team.forEach((t,i)=>{ cell(rc,qr,1,i+1,{fill:SLOT[i]}); const ref=spdCell[t.name]||String(t.spd);
     cell(rc,qr,2,f(`"${t.name.replace(/"/g,'""')} · VEL "&TEXT(${ref},"0.0")&" · "&FLOOR(550/(10000/${ref}),1)&" turnos · necesita "&TEXT(10000*(FLOOR(550/(10000/${ref}),1)+1)/550,"0.0")&" para uno más"`)); qr++; });
 
+  if(o.independent){
+    const vs=wb.addWorksheet('Validación',{views:[{state:'frozen',ySplit:5}]});
+    title(vs,'Prueba de estrategia · '+planName[o.sel.id],
+      'Guiones '+setup.packVer+' · plantilla '+setup.dataVer+' · '+setup.scenario.name);
+    cell(vs,3,1,'Semillas reservadas. El intervalo describe el azar simulado. No mide la exactitud frente al juego.');
+    [24,15,15,13,14,15,16,15,15,16,55].forEach((w,i)=>vs.getColumn(i+1).width=w);
+    header(vs,5,['Plan','Elegido¹','Ensayos','Victorias','IC 95% inf.','IC 95% sup.','Con aviso','Derrotas²','Med. ciclos','Med. VA','Med. bajas enemigas']);
+    let row=6;
+    const put=(values,fmt={})=>{ values.forEach((x,i)=>cell(vs,row,i+1,x,{fmt:fmt[i]})); row++; };
+    for(const v of o.variantes){
+      const s=v.summary;
+      put([planName[v.id],v.id===o.recommended?'Sí':'',s.n,s.k,...s.interval,s.flags,s.wipes,s.cycles,s.av,s.kills],{4:'0.0%',5:'0.0%',9:'0.0'});
+    }
+    put(['¹ Antes de validar. ² Equipo eliminado. Las medianas de ciclos y VA solo usan victorias.']);
+    put(['Crítico · '+(best.policy.critMode==='random'?'aleatorio':'promedio')+' · Vida de aliados '+(setup.hp?'activada':'desactivada')+' · Ejemplo con semilla '+(L.replaySeed||best.seed)]);
+    header(vs,++row,['Rastros base','Básico','Habilidad','Definitiva','Talento']); row++;
+    setup.team.forEach((t,i)=>put([names[i],...G.HSRB.LEVELS.map(([k,,,m])=>t.lv?.[k]||m)]));
+    header(vs,++row,['Plan','Semilla','Victoria','Ciclos al ganar','VA final','Bajas aliadas','VIT retirada','Bajas enem.','Alerta grave','Derrota²','Avisos']); row++;
+    for(const v of o.variantes) for(const x of v.suerte)
+      put([planName[v.id],x.seed,x.cleared?1:0,x.cleared?x.cyc0:null,x.av,x.downs,x.pctHp,x.kills,x.level==='baja'?1:0,x.wiped?1:0,x.issues.join(' · ')],{4:'0.0',6:'0.0%'});
+  }
   const buf=await wb.xlsx.writeBuffer();
   return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }

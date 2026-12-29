@@ -5,7 +5,7 @@
 //  · «dueno» vacío = build propia. Las ajenas nunca pasan a ser la ★ por sí solas.
 // =====================================================================
 (function(G){
-const rows=(w,p)=>G.DBX.rows('builds',w,p); const TX=['cono_id','modo_reliquias','set_a','set_b','planar','cuerpo','pies','esfera','cuerda'], NU=['eidolon','ex','mejorado','superposicion','sub_prob_crit','sub_dmg_crit','sub_vel','sub_atk_pct','sub_hp_pct','sub_def_pct','sub_atk','sub_hp','sub_def','sub_ef_ruptura','sub_prob_efecto','sub_res_efecto','extra_exultacion'];
+const rows=(w,p)=>G.DBX.rows('builds',w,p); const TX=['cono_id','modo_reliquias','set_a','set_b','planar','cuerpo','pies','esfera','cuerda'], NU=['nivel_basico','nivel_habilidad','nivel_definitiva','nivel_talento','eidolon','ex','mejorado','superposicion','sub_prob_crit','sub_dmg_crit','sub_vel','sub_atk_pct','sub_hp_pct','sub_def_pct','sub_atk','sub_hp','sub_def','sub_ef_ruptura','sub_prob_efecto','sub_res_efecto','extra_exultacion'];
 let H=[], CT={mias:[],ajenas:[]}, nid=0; const nuevoId=b=>`${b}-${Date.now().toString(36)}${(nid++).toString(36)}`;
 const hoy=()=>new Date().toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'});
 /** De qué cuenta de Enka viene una build, según su nota: «UID 600…» o el usuario del perfil. */

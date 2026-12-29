@@ -1,6 +1,6 @@
 # Simulador de combate · Honkai: Star Rail
 
-Documentación técnica y de mantenimiento: programa **5.8**, guiones de combate **4.8**, plantilla de datos **4.8** (`plantilla_inicial_4.8.xlsx`), diciembre 2026.
+Documentación técnica y de mantenimiento: programa **5.9 de prueba**, guiones de combate **4.8**, plantilla de datos **4.8** (`plantilla_inicial_4.8.xlsx`), diciembre 2026.
 
 ## 1. Qué cambió en la versión 5
 
@@ -104,19 +104,14 @@ En «¿cómo se calculó?» y en «Verificar daño» se ve cada factor. Una mism
 
 ## 5. Estrategia
 
-La búsqueda tiene tres etapas:
+La interfaz separa búsqueda, selección y validación.
 
-1. **Estrategia general.** Prueba unas 20 a 40 combinaciones y se queda con la mejor. Opciones por personaje:
-   - Habilidad: inteligente, siempre, un turno sí y otro no, solo básico, básico potenciado.
-   - Definitiva: en cuanto se puede, reservada para el turno del DPS, con el enemigo roto.
-   - Objetivo: mayor VIT, menor VIT, ruptura, jefe, o el que más marcas del atacante tenga (Nudos carmesí, Arcanos).
-2. **Jugada a jugada.** Recorre la run en orden y en cada decisión prueba la alternativa: básico o Habilidad, cuándo lanzar la Definitiva (ya, en su turno, durante el turno enemigo, en el turno del DPS) y a quién apuntar. Conserva el cambio solo si la run termina antes. Repite hasta 3 vueltas o hasta agotar el tiempo elegido en «Búsqueda».
+1. **Búsqueda.** El motor explora políticas de habilidad, definitiva y objetivo. En modo rápido conserva hasta tres candidatas de una semilla de búsqueda. En modo detallado también cambia decisiones concretas. Fuera de Ficción Pura entrena un segundo plan con hasta 12 semillas. El presupuesto en segundos limita el refinamiento y no incluye el tiempo de la validación.
+2. **Selección.** Compara las candidatas en 10 semillas comunes. Primero reduce los casos con anomalías graves. Luego prioriza completar, evitar derrotas del equipo y reducir ciclos y VA en las victorias. El progreso sirve para desempatar. En Ficción Pura prioriza bajas enemigas, una aproximación al objetivo del modo. La etiqueta de plan elegido queda fijada antes de validar.
+3. **Validación.** Evalúa cada finalista en 12, 32 o 100 semillas distintas de las de búsqueda y selección. El valor predeterminado es 32. Se conserva cada ensayo para repetirlo o exportarlo. El intervalo de Wilson al 95 % describe la tasa de victoria bajo este modelo y con estas condiciones. Ciclos y VA se resumen solo en victorias. La mediana de bajas enemigas incluye todos los ensayos. Si se elige otro plan mirando estos resultados, esa elección ya usó la muestra de validación.
+4. **Comparación A/B.** La referencia se mantiene en memoria. Sala, versiones, límite de ciclos, crítico, vida, energía, uso de técnicas y semillas deben coincidir. Cada política puede consumir los números aleatorios en distinto orden. Cambiar una sola variable facilita interpretar la diferencia. Si se cambia la composición se vuelve a buscar una estrategia.
 
-Cómo compara dos runs: primero ciclos usados, luego VA final, luego cuán pronto se fue la VIT enemiga.
-
-3. **Plan seguro.** El plan anterior se afina para una sola suerte y en una partida real puede fallar. Esta etapa enfrenta las mejores estrategias generales y el plan rápido con 12 suertes, descarta las peores y afina solo las primeras decisiones, que son las que se repiten en cualquier partida.
-
-La app compara los dos planes con **10 suertes que no usó para buscar** y muestra primero el que mejor sale en promedio. Se puede cambiar con los botones «La más rápida» y «La más segura»; todo lo que se ve y el Excel siguen al plan elegido.
+En Node, pasar `validationRuns` a `HSR.optimize` o `HSR.optimizeAsync` activa la evaluación independiente. `o.sel` identifica la selección, `o.variantes[].suerte` guarda los ensayos y `o.variantes[].summary` los resume. En pruebas, `HSR.simulate(setup, policy, {seed, strict:true})` propaga errores en vez de reintentar con IA de respaldo.
 
 **Secuencia para jugar** (app y hoja «Secuencia» del Excel): turno a turno, quién actúa, si usa Básico, Habilidad o Definitiva y a quién apunta (con su lado en pantalla), sin nombres de habilidades. ⚡ marca una Definitiva que se lanza fuera del turno de ese personaje. A la derecha van los puntos de habilidad y la VIT del enemigo principal que deberías ver al terminar cada paso. Al final está la regla general de cada personaje, por si la partida se desvía. «Detalle de cada jugada» conserva la tabla con VA y daño.
 
@@ -186,6 +181,8 @@ Las hojas **Kits** y **ReglasKit** y las columnas `codigo_js`, `firma`, `bloques
 
 La descripción de cada columna está en la fila de comentarios de cada hoja de la plantilla y en `web/01_esquema.js`.
 
+En **Builds** se pueden agregar cuatro columnas enteras opcionales. Usa `nivel_basico` de 1 a 6 y `nivel_habilidad`, `nivel_definitiva`, `nivel_talento` de 1 a 10. Son niveles anteriores al bono de eidolón. El motor resuelve el vínculo con habilidades derivadas mediante los IDs de `tr[].sk`. Las celdas vacías usan el máximo. Al exportar builds desde la app aparecen las cuatro columnas. Si una build antigua de Enka solo trae niveles en notas, completa los campos o reimporta el JSON original. El orden de esas notas antiguas es ambiguo.
+
 ### 8.2.1 Varias builds por personaje
 
 Un personaje puede tener cualquier cantidad de builds, propias o de otras personas (`web/055_varias_builds.js`).
@@ -205,7 +202,9 @@ Prueba: `test/web56.py`.
 
 ## 9. Comprobaciones
 
-| Prueba | Resultado en esta versión |
+Los valores de la tabla corresponden a la 5.8. Los ensayos de la 5.9 y sus condiciones se detallan en [la revisión](REVISION_5_9.md).
+
+| Prueba | Resultado histórico |
 |---|---|
 | Números de daño del texto oficial que el motor reproduce (`bench.js`) | 582 de 599. Los 17 restantes son en su mayoría valores que el juego combina antes de golpear (por ejemplo 12 % por punto de Memoria) y no se ven sueltos |
 | Aportes de estadísticas cotejados con el texto (`buffs.js`) | 467, de los que 442 coinciden con un número directo; los otros 25 son fórmulas revisadas a mano |
@@ -216,6 +215,8 @@ Prueba: `test/web56.py`.
 | Página en navegador real: importar, simular en los 4 modos, Excel, repetición, móvil (`web*.py`) | Sin errores |
 
 ### 9.1 Comparación con partidas reales
+
+Resultados históricos con builds privadas de la 5.8. Se conservaron como referencia y no se reprodujeron con la plantilla pública de la 5.9.
 
 Cuatro partidas grabadas: tres de Memoria del Caos «Eco de la oscuridad» (4.8), una por nodo, y una de Arbitraje de Anomalías, Caballero III. El motor repite las mismas acciones y objetivos, y los enemigos solo ejecutan su guion.
 
@@ -256,7 +257,7 @@ Golpes sueltos leídos en pantalla:
 
 Un video por sala y equipo no escala. Lo que se hace en su lugar:
 
-1. **Nada de enemigos resumidos.** Cada enemigo ejecuta el guion del juego, igual que los personajes. Una mecánica solo puede faltar si el motor no entiende una instrucción, y eso queda registrado.
+1. **Guiones enemigos.** Se registra si una decisión usó una aproximación, si faltó una instrucción y si hubo un fallo que obligó a repetir con IA de respaldo. Todavía puede haber diferencias en reglas que sí se ejecutaron.
 2. **Auditoría.** `test/auditoria.js` juega todas las salas con seis equipos de estilos distintos: Definitiva sin energía, mnemoduende, superruptura, daño en el tiempo, transformación y Exultación.
 3. **Situaciones imposibles.** `m5_zvigila.js` busca cosas que en el juego no ocurren: nadie recibe daño durante 90 VA, no queda ningún enemigo visible durante 100 VA, un enemigo con menos de 2 % de VIT que no muere en 150 VA o una Definitiva llena sin poder usarse durante 200 VA.
 4. **La app avisa.** Las mismas comprobaciones corren con tu equipo. Si algo salta, el resultado aparece como «poco fiable».
@@ -264,8 +265,8 @@ Un video por sala y equipo no escala. Lo que se hace en su lugar:
 | Fiabilidad | Qué significa |
 |---|---|
 | Comparada con una partida real | Además de lo de abajo, se cotejó con un video |
-| Alta | Todo el guion se ejecuta y nada imposible apareció con los 6 equipos. No garantiza que las cifras sean exactas |
-| Media | Falta alguna instrucción o un equipo de prueba mostró algo raro |
+| Alta | Sin avisos detectados en los seis ensayos. La exactitud queda por verificar |
+| Media | Apareció alguna aproximación, aviso, instrucción pendiente o un caso con anomalía grave |
 | Baja | Varios equipos mostraron situaciones imposibles, o falló el guion |
 
 **Errores que encontró esta auditoría y ya están corregidos:** jefes que no cambiaban de fase; Definitivas bloqueadas para siempre tras el ataque de un jefe; enemigos ocultos que nunca volvían; eventos del combate con velocidad 0; invocaciones que mataban a su invocador; el duelo del Líder Lobo sin la VIT extra del campeón; inmunidad a control ignorada; efectos puestos al crear un estado que se perdían al instante; Phainon atascado dentro de su transformación y sin golpe final; oleadas que no terminaban si el último enemigo caía por daño en el tiempo.
@@ -364,7 +365,7 @@ De la 1 a la 8 se buscan solas en **todos** los personajes, conos, conjuntos y e
 | Control y debilidades | 10 de 34 (29 %) |
 | Daño en el tiempo | 1 de 9 (11 %) |
 
-En promedio, el 86 % de lo que usa un personaje y el 85 % de lo que usa un enemigo ya está comprobado, porque comparten las piezas más comunes. Los más bajos: Black Swan e Himeko • Nova (74 %) y Anaxa (75 %). La app muestra este porcentaje en cada simulación, para el equipo y la sala elegidos.
+El 86 % de los componentes de personaje y el 85 % de los de enemigo, en promedio, aparecieron en estas repeticiones. La coincidencia de componentes no cuantifica exactitud. Los más bajos: Black Swan e Himeko • Nova (74 %) y Anaxa (75 %). La app muestra este porcentaje en cada simulación, para el equipo y la sala elegidos.
 
 **Qué partidas comprobarían más.** El mismo programa elige equipos que cubren piezas nuevas, con los personajes de la plantilla cargada. Orden actual: 1) Black Swan, Rin Tohsaka, The Dahlia y Cipher en Memoria, nodo 1 de la rotación 1038; 2) Hysilens, Firefly, Aeon ★ Aha y Dan Heng • Permansor Terrae contra Señor de Espíritus. No hace falta copiar el equipo exacto: basta con que haya daño en el tiempo, ruptura y ataques adicionales.
 
@@ -417,13 +418,13 @@ Son dos salas distintas: el 1 era de Memoria y el 3 es de Caballero III, donde l
 | Instrucciones con nombre cifrado | Unas 40 instrucciones de enemigos vienen sin nombre en los datos. Se dedujo qué hacen por sus parámetros y por dónde se usan; casi todas son visuales |
 | VIT de las invocaciones | Se calcula con la misma proporción que tienen en los datos base respecto de su invocador |
 | Reinicio de la barra por oleada | Solo en Memoria del Caos (visto en partida). En Arbitraje no ocurre (visto en partida) y en Ficción Pura no se aplica |
-| Estrategia | Es la mejor de las probadas, no la óptima. Está afinada para una suerte concreta; con otra puede tardar 1 o 2 ciclos más |
-| Crítico | Por defecto se usa el valor esperado; hay modo al azar |
+| Estrategia | Se elige entre las candidatas probadas. El tiempo de búsqueda y las semillas pueden afectar la selección |
+| Crítico | La interfaz usa por defecto críticos aleatorios. La API conserva el valor esperado si no se le indica un modo |
 | Pasivas globales | La de Aeon ★ Aha se aplica si está en el equipo o en tus builds ★. Las de Castorice y Silver Wolf LV.999 (evitar una caída, inmunidad a control) no se aplican fuera de su equipo |
 | Salas | La plantilla 4.8 trae las vigentes, las próximas ya publicadas en los datos y las anteriores. MoC, FP y SA salen completas de los datos del juego |
 | Arbitraje de Anomalías: VIT | Los datos públicos no incluyen sus multiplicadores. Se dedujeron dividiendo la VIT publicada (namu.wiki, bittopup.com) entre la VIT base; el valor de cada grupo está en `EL_AA`, en `tools/salas.py`. El de Sam (grupo 378) sale de una cifra redondeada |
 | Arbitraje de Anomalías: ataque | ×1,10, medido en Caballero III e igual al de los grupos antiguos que sí traen el dato. En los Reyes podría ser ×1,20, como en la primera edición |
-| Niveles de rastros | Enka los informa, pero la app calcula con rastros al nivel 10 (6 el básico). En el video de Caballero III algunas habilidades estaban más bajas |
+| Niveles de rastros | Se leen cuatro niveles base de Enka y Excel. Los mnemoduendes conservan sus niveles predeterminados, y se suponen desbloqueados los rastros de estadísticas y pasivas |
 | Arbitraje de Anomalías: Rey | La bendición que se elige antes del combate no se simula. Cada fase cuenta con su barra de VIT completa; el jefe de la 4.8 revive en la fase 2 con barras menores, y eso se simplifica |
 | Repertorio Pasado, Presente y Eterno (MoC desde el 25-01-2027) | Desde la 5.3 aparecen sus marionetas por separado, con la VIT compartida |
 | Set «Loyal Dreamward Empressguard» | Figura en los datos de 4.8 sin texto ni valores de efecto: no se puede simular |
@@ -530,6 +531,7 @@ Tipos de daño (`cat`): `basic`, `skill`, `ult`, `fua`, `dot`, `break`, `superbr
 
 | Versión | Cambios |
 |---|---|
+| **5.9 de prueba** | Rastros por build, corrección de PH y energía, avisos de aproximación, selección de estrategias y validación independiente con comparación A/B. |
 | **5.8** | **Revisión por categorías de error** en todos los personajes y enemigos (`familias.js`), leyes vigiladas en cada turno (`invariantes.js`) y cobertura por mecánica (`cobertura.js`), visible en la app. 16 correcciones generales listadas en 9.3. |
 | **5.7** | Reglas propias de Arbitraje de Anomalías (ciclos, Furia, vida inicial, ataque) y las correcciones que salieron del video de Caballero III, listadas en 9.2. |
 | **5.6** | Varias builds por personaje, propias o ajenas, sin pisarse. Historial de versiones anteriores y borradas, botón Duplicar y filtro por dueño. |

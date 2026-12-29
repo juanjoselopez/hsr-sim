@@ -1,6 +1,6 @@
 # hsr-sim
 
-Simulador de combate de Honkai: Star Rail en un solo archivo HTML. El motor ejecuta los guiones de combate del juego en vez de kits escritos a mano. Programa **5.8**, datos del juego **4.8**.
+Simulador de combate de Honkai: Star Rail en un solo archivo HTML. El motor ejecuta los guiones de combate del juego en vez de kits escritos a mano. Programa **5.9 de prueba**, datos del juego **4.8**.
 
 Proyecto de aficionado, sin relación con HoYoverse.
 
@@ -19,6 +19,15 @@ Proyecto de aficionado, sin relación con HoYoverse.
 ## Cómo usarlo
 
 Descarga `dist/simulador-hsr.html` y ábrelo en el navegador. La primera vez, importa `plantilla_inicial_4.8.xlsx` desde la app. Tus builds se guardan en tu navegador.
+
+## Comparar una inversión
+
+1. En **Simular**, elige la sala, tu equipo y los rastros base. Revisa los conos, eidolones y reliquias. La plantilla pública usa builds ilustrativas.
+2. Deja la vida de aliados y los críticos aleatorios activados. Usa 12 ensayos para explorar o 100 para afinar la comparación. Presiona **Comparar estrategias**.
+3. En resultados, pulsa **Fijar como referencia A**. Cambia un personaje, cono, eidolón o build y simula otra vez con los mismos ajustes. La referencia se conserva en la pestaña hasta recargarla.
+4. Compara victorias, bajas y medianas. En **Partida para ver en detalle y exportar** puedes revisar por qué falló un ensayo. El Excel incluye la hoja **Validación**.
+
+Las victorias miden el desempeño dentro de la simulación. Un intervalo estrecho puede coexistir con una mecánica faltante. Revisa los avisos antes de gastar recursos. Consulta [el informe de la revisión](REVISION_5_9.md).
 
 ## Qué no está incluido
 
@@ -40,6 +49,7 @@ python3 tools/armar.py      # crea dist/simulador-hsr.html
 ## Comprobar
 
 ```
+node test/validacion.js        # niveles, PH, objetivos, selección y repetición en los cuatro modos
 node test/familias.js           # avisos sin revisar en los guiones
 node test/invariantes.js        # leyes que se cumplen con cualquier equipo
 node test/auditoria.js todo     # las 42 salas con 6 equipos

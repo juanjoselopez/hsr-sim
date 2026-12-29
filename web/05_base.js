@@ -124,7 +124,11 @@ async function importXlsx(buf,onProgress,opts){ opts=opts||{}; const LB=[], LE=[
         const o={}; let any=false; head.forEach((h,i)=>{ if(!h||!valid.has(h)) return; const v=cellVal(row.getCell(i)); if(v!==null&&v!=='') any=true; o[h]=v===''?null:v; });
         if(!any) return;
         if(String(o._accion||'').toLowerCase()==='borrar'){ del(t.table,o); r.deleted++; return; }
-        delete o._accion; if(opts.alBuilds&&t.table==='builds'){ rB=r; LB.push(o); return; } if(opts.alBuilds&&t.table==='equipos'){ rE=r; LE.push(o); return; } const res=upsert(t.table,o,true); if(res==='skip') r.skipped++; else r[res]++; });
+        delete o._accion;
+        if(t.table==='builds') {
+          try{ G.HSRB.levelsOf(o); }catch(err){ throw new Error(ws.name+' · fila '+ri+' · '+err.message); }
+        }
+        if(opts.alBuilds&&t.table==='builds'){ rB=r; LB.push(o); return; } if(opts.alBuilds&&t.table==='equipos'){ rE=r; LE.push(o); return; } const res=upsert(t.table,o,true); if(res==='skip') r.skipped++; else r[res]++; });
       report.push(r); if(onProgress) onProgress(r);
     }
     db.run('COMMIT');
